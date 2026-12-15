@@ -2257,9 +2257,11 @@ function main(params, profileName) {
             ? [
                   ...activeRegionNames,
                   ...(hasOtherRegion ? [OTHER_REGION_GROUP] : []),
+                  "高倍率节点",
+                  "家宽节点",
                   "静态"
               ]
-            : ["静态"]
+            : ["高倍率节点", "家宽节点", "静态"]
     });
 
     // 静态：收全部节点（排除 direct / reject 与信息类节点），无可用节点时填充 REJECT 占位避免空组报错
@@ -2276,6 +2278,33 @@ function main(params, profileName) {
         icon: GROUP_ICONS.static,
         proxies: usableNames.length > 0 ? usableNames : ["REJECT"],
         "empty-fallback": "REJECT"
+    });
+
+    // 高倍率/家宽：按节点名关键词筛，smart 自动选延迟最好的；无匹配时回退静态避免空组
+    const highRateNames = usableNames.filter(n =>
+        /(倍率|高倍|\d+(\.\d+)?\s*[xX倍]|\b[xX]\d)/.test(n)
+    );
+    const homeBroadbandNames = usableNames.filter(n =>
+        /(家宽|住宅|residential|\bISP\b|家庭宽带)/i.test(n)
+    );
+    [
+        ["高倍率节点", highRateNames],
+        ["家宽节点", homeBroadbandNames]
+    ].forEach(([name, members]) => {
+        groups.push({
+            name,
+            type: "smart",
+            url: TEST_URL_PROXY,
+            interval: 300,
+            tolerance: 30,
+            lazy: true,
+            timeout: 5000,
+            "max-failed-times": 5,
+            "expected-status": 204,
+            icon: GROUP_ICONS.proxy,
+            proxies: members.length > 0 ? members : ["静态"],
+            "empty-fallback": "REJECT"
+        });
     });
 
 
