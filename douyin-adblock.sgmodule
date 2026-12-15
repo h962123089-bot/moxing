@@ -1,0 +1,34 @@
+#!name=抖音去广告
+#!desc=拦截穿山甲/巨量引擎广告域名与信息流广告接口，过滤信息流广告条目。域名拦截不需解密；信息流过滤需开启HTTPS解密并信任证书。
+#!author=哦哦
+#!category=去广告
+
+[Rule]
+# 穿山甲 / Pangle 广告 SDK（域名拦截，不依赖 MITM 解密）
+DOMAIN-KEYWORD,pangolin,REJECT
+DOMAIN-KEYWORD,pglstatp,REJECT
+DOMAIN-KEYWORD,panplayable-toutiao,REJECT
+DOMAIN-SUFFIX,pangle.cn,REJECT
+DOMAIN-SUFFIX,pangle.io,REJECT
+# 巨量引擎广告投放
+DOMAIN-SUFFIX,oceanengine.com,REJECT
+DOMAIN-SUFFIX,oceanengine.cn,REJECT
+# 广告投放 / 购物广告子域
+DOMAIN,ad.toutiao.com,REJECT
+DOMAIN,adshare.toutiao.com,REJECT
+DOMAIN-SUFFIX,shoppingads.cn,REJECT
+DOMAIN-SUFFIX,byteadverts.com,REJECT
+AND,((DOMAIN-KEYWORD,ads),(DOMAIN-KEYWORD,-normal.zijieapi.com)),REJECT
+AND,((DOMAIN-KEYWORD,-ad-),(DOMAIN-SUFFIX,byteimg.com)),REJECT
+
+[Map Local]
+# 信息流/开屏广告接口：返回空 JSON，避免直接断开导致 App 重试
+^https?:\/\/(aweme\.snssdk\.com|[^\/]*\.amemv\.com|[^\/]*\.zijieapi\.com)\/api\/ad\/ data-type=text data="{}" status-code=200 header="Content-Type:application/json"
+^https?:\/\/zlink\.ugsdk\.cn\/ad\/ data-type=text data="{}" status-code=200 header="Content-Type:application/json"
+
+[Body Rewrite]
+# 信息流响应过滤：删掉带广告标记的条目，正常视频不动
+http-response-jq ^https?:\/\/[^\/]*\.(amemv\.com|snssdk\.com)\/aweme\/v[12]\/(feed|follow\/feed|nearby\/feed|aweme\/post|search\/item)\/ 'if (.aweme_list | type) == "array" then .aweme_list |= map(select((.is_ads // false) != true and .raw_ad_data == null and .ad_info == null)) else . end'
+
+[MITM]
+hostname = %APPEND% aweme.snssdk.com, *.amemv.com, *.zijieapi.com, zlink.ugsdk.cn
