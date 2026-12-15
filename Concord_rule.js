@@ -2305,6 +2305,7 @@ function main(params, profileName) {
             "max-failed-times": 5,
             "expected-status": 204,
             icon: GROUP_ICONS.proxy,
+            hidden: true,
             proxies: members.length > 0 ? members : ["REJECT"],
             "empty-fallback": "REJECT"
         });
