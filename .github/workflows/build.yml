@@ -1,0 +1,159 @@
+name: build-moxing
+
+# 墨行云端构建：克隆上游 FlClash 指定 tag，套上本仓库 overlay 改造，构建 arm64 APK。
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'overlay/**'
+      - 'overlay-b64/**'
+      - 'deletions.txt'
+      - '.github/workflows/build.yml'
+
+concurrency:
+  group: build-moxing
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM_REPO: https://github.com/concord-net/FlClash.git
+  UPSTREAM_TAG: v0.9.6-pre.4
+  FLUTTER_VERSION: '3.50.2'
+  GO_VERSION: '1.27.3'
+  NDK_VERSION: r28c
+  CA_BUNDLE: cacert-2026-09-25.pem
+  CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout moxing overlay
+        uses: actions/checkout@v4
+        with:
+          path: moxing
+
+      - name: Clone upstream FlClash (pinned tag + submodules)
+        run: |
+          git clone --branch "$UPSTREAM_TAG" --recurse-submodules "$UPSTREAM_REPO" app
+          cd app && git submodule status
+
+      - name: Apply ink-wash overlay
+        run: |
+          set -euo pipefail
+          cp -a moxing/overlay/. app/
+          # 二进制资产（字体/图标）以 base64 文本存放在 overlay-b64/，这里还原
+          (cd moxing/overlay-b64 && find . -name '*.b64' -print0) | while IFS= read -r -d '' f; do
+            rel="${f#./}"; rel="${rel%.b64}"
+            mkdir -p "app/$(dirname "$rel")"
+            base64 -d "moxing/overlay-b64/$f" > "app/$rel"
+          done
+          while IFS= read -r rel; do
+            [ -n "$rel" ] && rm -f "app/$rel"
+          done < moxing/deletions.txt
+          grep -m1 '^version:' app/pubspec.yaml
+          grep -m1 'applicationId' app/android/app/build.gradle.kts
+
+      - name: Fetch CA certificates
+        working-directory: app
+        run: |
+          bundle=concord/assets/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Setup NDK
+        uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: true
+          link-to-sdk: true
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: app/concord/crates/tsnet/go/go.sum
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # 签名：优先用仓库 Secrets 里的正式 keystore（与上游同名）；
+      # 没有则缓存 debug keystore，让多次 CI 构建签名一致、可互相覆盖安装。
+      - name: Restore cached debug keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: moxing-debug-keystore-v1
+
+      - name: Setup signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}
+          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > app/android/app/keystore.jks
+            chmod 600 app/android/app/keystore.jks
+            {
+              printf 'keyAlias=%s\n' "$SIGNING_KEY_ALIAS"
+              printf 'storePassword=%s\n' "$SIGNING_STORE_PASSWORD"
+              printf 'keyPassword=%s\n' "$SIGNING_KEY_PASSWORD"
+            } >> app/android/local.properties
+            echo "signing: release keystore from secrets"
+          else
+            mkdir -p ~/.android
+            if [ ! -f ~/.android/debug.keystore ]; then
+              keytool -genkeypair -v -keystore ~/.android/debug.keystore \
+                -storepass android -keypass android -alias androiddebugkey \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+            echo "signing: cached debug keystore"
+          fi
+
+      - name: Get Flutter dependencies
+        working-directory: app
+        run: |
+          flutter --version
+          flutter pub get
+          flutter gen-l10n || true
+
+      - name: Build arm64 APK
+        working-directory: app
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: dart tool/package.dart android --arch arm64 -v
+
+      - name: Collect APK
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          find app/dist -name '*.apk' -exec cp -v {} out/ \;
+          ls -la out/
+          test -n "$(ls out/*.apk)"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: moxing-apk
+          path: out
