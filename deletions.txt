@@ -1,0 +1,11 @@
+android/app/src/main/res/drawable-xxxhdpi/ic_launcher_art.webp
+android/app/src/main/res/mipmap-hdpi/ic_launcher.webp
+android/app/src/main/res/mipmap-hdpi/ic_launcher_round.webp
+android/app/src/main/res/mipmap-mdpi/ic_launcher.webp
+android/app/src/main/res/mipmap-mdpi/ic_launcher_round.webp
+android/app/src/main/res/mipmap-xhdpi/ic_launcher.webp
+android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.webp
+android/app/src/main/res/mipmap-xxhdpi/ic_launcher.webp
+android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.webp
+android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp
+android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp
