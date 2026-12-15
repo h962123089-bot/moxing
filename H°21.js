@@ -1,4 +1,4 @@
-// Concord_rule.js V1.6 适配版（基于 kanwox/Proxy-Rule 原脚本，针对本订阅节点命名适配）
+// H°21（基于 kanwox/Proxy-Rule 原脚本改造的通用版：全 smart、五大应用组、九宫格图标、自动选地区）
 //
 // 适配点：
 // - 地区组改中文名（🇭🇰 香港 / 🇯🇵 日本 / 🇺🇸 美国 等），正则不变
@@ -19,7 +19,7 @@ const DEFAULT_IP_VERSION = "dual"; // 双栈偏好：dual(并发择优) / ipv6-p
 const REGION_GROUP_TYPE = "smart"; // 地区组类型：smart(Concord 原生智能组：支持失败自动换节点重拨与 1h 域名粘性) / url-test
 const SMART_POLICY_PRIORITY = "专线|IPLC|IEPL|极速|稳定:1.5;试用:0.5";  // 可选 smart 组权重（分号分隔，如 "IPLC|IEPL:1.5;x3|3x:0.5"；Concord 因子 >1 表示优先，与 Surge 相反；留空不输出）
 const REGION_MIN_NODES = 1;        // 达到该值才建组
-const RS_INTERVAL = 604800;        // 规则集更新周期：一周
+const RS_INTERVAL = 259200;        // 规则集更新周期：3天（广告/分流规则更新更及时，流量可忽略）
 const CN_DNS_DOH = [
     "https://223.5.5.5/dns-query",
     "https://1.12.12.12/dns-query"
@@ -2255,13 +2255,14 @@ function main(params, profileName) {
         name: "主代理",
         type: "smart",
         url: TEST_URL_PROXY,
-        interval: 300,
-        tolerance: 30,
+        interval: 600,
+        tolerance: 50,
         lazy: true,
         timeout: 5000,
-        "max-failed-times": 5,
+        "max-failed-times": 3,
         "expected-status": 204,
         icon: GROUP_ICONS.proxy,
+        "policy-priority": "香港|日本|新加坡|台湾|韩国:1.3",
         proxies: hasActiveRegions
             ? [
                   ...activeRegionNames,
@@ -2278,11 +2279,11 @@ function main(params, profileName) {
         name: "静态",
         type: "smart",
         url: TEST_URL_PROXY,
-        interval: 300,
-        tolerance: 30,
+        interval: 600,
+        tolerance: 50,
         lazy: true,
         timeout: 5000,
-        "max-failed-times": 5,
+        "max-failed-times": 3,
         "expected-status": 204,
         icon: GROUP_ICONS.static,
         proxies: usableNames.length > 0 ? usableNames : ["REJECT"],
@@ -2298,11 +2299,11 @@ function main(params, profileName) {
             name,
             type: "smart",
             url: TEST_URL_PROXY,
-            interval: 300,
-            tolerance: 30,
+            interval: 600,
+            tolerance: 50,
             lazy: true,
             timeout: 5000,
-            "max-failed-times": 5,
+            "max-failed-times": 3,
             "expected-status": 204,
             icon: GROUP_ICONS.proxy,
             hidden: true,
@@ -2332,15 +2333,15 @@ function main(params, profileName) {
             name: app.name,
             type: "smart",
             url: app.test || TEST_URL_PROXY,
-            interval: 300,
-            tolerance: 30,
+            interval: 600,
+            tolerance: 50,
             lazy: true,
             timeout: 5000,
-            "max-failed-times": 5,
+            "max-failed-times": 3,
             icon: app.icon,
 proxies: head,
             ...(app.prefer && activeRegionNames.includes(app.prefer)
-                ? { "policy-priority": app.prefer + ":2" }
+                ? { "policy-priority": app.prefer + ":1.5" }
                 : {})
         });
     });
@@ -2364,11 +2365,11 @@ proxies: head,
             proxies: regionNodeNames.get(region.name),
             "empty-fallback": "REJECT",
             url: TEST_URL_PROXY,
-            interval: 300,
-            tolerance: 30,
+            interval: 600,
+            tolerance: 50,
             lazy: true,
             timeout: 5000,
-            "max-failed-times": 5,
+            "max-failed-times": 3,
             "expected-status": 204,
             ...smartPriority
         });
@@ -2383,11 +2384,11 @@ proxies: head,
             proxies: otherRegionNames,
             "empty-fallback": "REJECT",
             url: TEST_URL_PROXY,
-            interval: 300,
-            tolerance: 30,
+            interval: 600,
+            tolerance: 50,
             lazy: true,
             timeout: 5000,
-            "max-failed-times": 5,
+            "max-failed-times": 3,
             "expected-status": 204,
             ...smartPriority
         });
@@ -2398,13 +2399,14 @@ proxies: head,
         name: "兜底",
         type: "smart",
         url: TEST_URL_PROXY,
-        interval: 300,
-        tolerance: 30,
+        interval: 600,
+        tolerance: 50,
         lazy: true,
         timeout: 5000,
-        "max-failed-times": 5,
+        "max-failed-times": 3,
         "expected-status": 204,
         icon: GROUP_ICONS.final,
+        "policy-priority": "香港|日本|新加坡|台湾|韩国:1.3",
         proxies: appProxiesList
     });
 
@@ -2473,9 +2475,13 @@ proxies: head,
         "DOMAIN-SUFFIX,deepseek.com,AI",
         "DOMAIN-SUFFIX,perplexity.ai,AI",
         "DOMAIN-SUFFIX,meta.ai,AI",
+        "DOMAIN-SUFFIX,oaistatic.com,AI",
+        "DOMAIN-SUFFIX,oaiusercontent.com,AI",
         // 流媒体补 Twitch
         "DOMAIN-SUFFIX,twitch.tv,流媒体",
         "DOMAIN-SUFFIX,twitchcdn.net,流媒体",
+        "DOMAIN-SUFFIX,ttvnw.net,流媒体",
+        "DOMAIN-SUFFIX,googlevideo.com,流媒体",
         // 游戏补 Epic / Xbox / PlayStation / Nintendo / EA / Ubisoft / Battle.net / GOG
         "DOMAIN-SUFFIX,epicgames.com,游戏",
         "DOMAIN-SUFFIX,xbox.com,游戏",
@@ -2498,6 +2504,7 @@ proxies: head,
         "DOMAIN-SUFFIX,redd.it,社交",
         "DOMAIN-SUFFIX,snapchat.com,社交",
         "DOMAIN-SUFFIX,pinterest.com,社交",
+        "DOMAIN-SUFFIX,discord.media,社交",
         // 开发补 GitLab / Docker / VSCode / npm / Python / Linux / Cloudflare
         "DOMAIN-SUFFIX,gitlab.com,开发",
         "DOMAIN-SUFFIX,docker.com,开发",
