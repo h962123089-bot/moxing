@@ -1094,11 +1094,11 @@ function main(params, profileName) {
     ];
 
     const apps = [
-        { name: "AI", icon: GROUP_ICONS.ai, prefer: "🇺🇸 美国" },
-        { name: "流媒体", icon: GROUP_ICONS.streaming, prefer: "🇺🇸 美国" },
-        { name: "游戏", icon: GROUP_ICONS.gaming },
-        { name: "社交", icon: GROUP_ICONS.social },
-        { name: "开发", icon: GROUP_ICONS.dev }
+        { name: "AI", test: "https://chatgpt.com/", icon: GROUP_ICONS.ai, prefer: "🇺🇸 美国" },
+        { name: "流媒体", test: "https://www.netflix.com/", icon: GROUP_ICONS.streaming, prefer: "🇺🇸 美国" },
+        { name: "游戏", test: "https://store.steampowered.com/", icon: GROUP_ICONS.gaming },
+        { name: "社交", test: "https://api.telegram.org/", icon: GROUP_ICONS.social },
+        { name: "开发", test: "https://api.github.com/", icon: GROUP_ICONS.dev }
     ];
 
     const OWN_GROUPS = [
@@ -2298,13 +2298,12 @@ function main(params, profileName) {
         groups.push({
             name: app.name,
             type: "smart",
-        url: TEST_URL_PROXY,
-        interval: 300,
-        tolerance: 30,
-        lazy: true,
-        timeout: 5000,
-        "max-failed-times": 5,
-        "expected-status": 204,
+            url: app.test || TEST_URL_PROXY,
+            interval: 300,
+            tolerance: 30,
+            lazy: true,
+            timeout: 5000,
+            "max-failed-times": 5,
             icon: app.icon,
 proxies: head,
             ...(app.prefer && activeRegionNames.includes(app.prefer)
