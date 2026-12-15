@@ -22,6 +22,18 @@ Path _morphPath(double progress) => _startMorph.toPath(progress: progress);
 
 double _morphTurn(double progress) => progress * 2 * math.pi / 9;
 
+/// 墨行马卡龙: pastel pink, blue and mint for the start button.
+const _macaronGradient = [
+  Color(0xFFF6B8D0),
+  Color(0xFF9CC8F0),
+  Color(0xFFA8DFC0),
+];
+
+List<Color> _gradientWithOverlay(double overlay) => [
+  for (final color in _macaronGradient)
+    Color.alphaBlend(const Color(0xFFFFFFFF).withValues(alpha: overlay), color),
+];
+
 /// What the start buttons share: the tap, the name they announce, and the M3
 /// state layer, which each paints inside its shape: the card's decoration
 /// covers the button, so ink on the card would never show.
@@ -134,32 +146,17 @@ class _OutboundStartToggleState extends State<OutboundStartToggle>
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
     final size = widget.size;
-    // 墨行: the start button is a vermillion seal stamp.
-    const fill = Color(0xFFB5522D);
-    const ink = Color(0xFFF6EDE0);
+    // 墨行马卡龙: a pastel gradient disc with a soft power glyph.
+    const ink = Color(0xFFFFFFFF);
     final glyph = SizedBox.square(
       dimension: size,
       child: Center(
-        child: widget.suspended
-            ? GlyphIcon(
-                AppGlyphs.wifiOff,
-                size: size * 0.34,
-                color: ink,
-                fill: 1,
-              )
-            : AnimatedSwitcher(
-                duration: outboundMorphDuration,
-                child: Text(
-                  widget.running ? '止' : '行',
-                  key: ValueKey(widget.running),
-                  style: TextStyle(
-                    fontFamily: 'MaShanZheng',
-                    fontSize: size * 0.44,
-                    height: 1,
-                    color: ink,
-                  ),
-                ),
-              ),
+        child: GlyphIcon(
+          widget.suspended ? AppGlyphs.wifiOff : AppGlyphs.power,
+          size: size * 0.38,
+          color: ink,
+          fill: 1,
+        ),
       ),
     );
     return _StartPress(
@@ -170,8 +167,8 @@ class _OutboundStartToggleState extends State<OutboundStartToggle>
         builder: (_, child) => CustomPaint(
           painter: _MorphPainter(
             progress: _progress.value,
-            color: Color.alphaBlend(ink.withValues(alpha: overlay), fill),
-            shadow: fill.withValues(alpha: 0.3),
+            colors: _gradientWithOverlay(overlay),
+            shadow: const Color(0xFFF2A7C3).withValues(alpha: 0.45),
             ring: focused ? focusRingSide(colorScheme, standsOff: true) : null,
           ),
           child: child,
@@ -185,7 +182,7 @@ class _OutboundStartToggleState extends State<OutboundStartToggle>
 class _MorphPainter extends CustomPainter {
   const _MorphPainter({
     required this.progress,
-    required this.color,
+    required this.colors,
     required this.shadow,
     required this.ring,
   });
@@ -194,7 +191,7 @@ class _MorphPainter extends CustomPainter {
   static const _shadowBlur = 14.0;
 
   final double progress;
-  final Color color;
+  final List<Color> colors;
   final Color shadow;
   final BorderSide? ring;
 
@@ -225,7 +222,15 @@ class _MorphPainter extends CustomPainter {
         )
         ..restore();
     }
-    canvas.drawPath(path, Paint()..color = color);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
+        ).createShader(const Rect.fromLTWH(0, 0, 1, 1)),
+    );
     if (ring case final ring?) {
       strokeUnitShape(canvas, path, size.width, ring);
     }
@@ -235,7 +240,7 @@ class _MorphPainter extends CustomPainter {
   @override
   bool shouldRepaint(_MorphPainter oldDelegate) =>
       oldDelegate.progress != progress ||
-      oldDelegate.color != color ||
+      oldDelegate.colors != colors ||
       oldDelegate.shadow != shadow ||
       oldDelegate.ring != ring;
 }
@@ -315,7 +320,7 @@ class _BloomStartToggleState extends State<BloomStartToggle>
     final colorScheme = context.colorScheme;
     final card = DashboardColors.of(context).card;
     final primary = colorScheme.primary;
-    final ink = colorScheme.onPrimary;
+    const ink = Color(0xFFFFFFFF);
     final size = widget.size;
     final glyph = widget.suspended ? AppGlyphs.wifiOff : AppGlyphs.power;
     return _StartPress(
@@ -330,7 +335,7 @@ class _BloomStartToggleState extends State<BloomStartToggle>
             painter: _BloomPainter(
               cookie: _layerAt(time),
               disc: disc,
-              color: Color.alphaBlend(ink.withValues(alpha: overlay), primary),
+              colors: _gradientWithOverlay(overlay),
               discColor: card,
               ring: focused
                   ? focusRingSide(colorScheme, standsOff: true)
@@ -362,7 +367,7 @@ class _BloomPainter extends CustomPainter {
   const _BloomPainter({
     required this.cookie,
     required this.disc,
-    required this.color,
+    required this.colors,
     required this.discColor,
     required this.ring,
   });
@@ -376,7 +381,7 @@ class _BloomPainter extends CustomPainter {
 
   final double cookie;
   final double disc;
-  final Color color;
+  final List<Color> colors;
   final Color discColor;
   final BorderSide? ring;
 
@@ -393,7 +398,15 @@ class _BloomPainter extends CustomPainter {
       ..rotate(_morphTurn(cookie))
       ..scale(extent)
       ..translate(-0.5, -0.5)
-      ..drawPath(path, Paint()..color = color);
+      ..drawPath(
+        path,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: colors,
+          ).createShader(const Rect.fromLTWH(0, 0, 1, 1)),
+      );
     if (ring != null) {
       strokeUnitShape(canvas, path, extent, ring!);
     }
@@ -419,7 +432,7 @@ class _BloomPainter extends CustomPainter {
   bool shouldRepaint(_BloomPainter oldDelegate) =>
       oldDelegate.cookie != cookie ||
       oldDelegate.disc != disc ||
-      oldDelegate.color != color ||
+      oldDelegate.colors != colors ||
       oldDelegate.discColor != discColor ||
       oldDelegate.ring != ring;
 }

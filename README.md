@@ -1,15 +1,15 @@
 # 墨行 (InkClash) 云端构建
 
-基于 FlClash v0.9.6-pre.4（concord-net/FlClash，GPL-3.0，见 LICENSE）的水墨风改造版，
+基于 FlClash v0.9.6-pre.4（concord-net/FlClash，GPL-3.0，见 LICENSE）的马卡龙风改造版，
 包名 `com.oooo.inkclash`，应用名「墨行」，备份恢复功能保留。改造说明见 overlay 里的
 `NOTICE-INKCLASH.md`。
 
 ## 仓库结构
 
-- `overlay/`：相对上游的文本文件改造（主题、字体注册、文案、底栏、仪表盘、包名/版本等），
+- `overlay/`：相对上游的文本文件改造（主题、文案、底栏、仪表盘、包名/版本等），
   构建时原样覆盖到上游源码树对应路径。
-- `overlay-b64/`：二进制资产（马善政书法体、水墨图标）的 base64 文本，构建时解码还原。
-- `deletions.txt`：要从上游删除的文件（旧版 webp 图标）。
+- `overlay-b64/`：二进制资产（马卡龙图标）的 base64 文本，构建时解码还原。
+- `deletions.txt`：要从上游删除的文件（旧版 webp 图标、水墨版书法字体）。
 - `.github/workflows/build.yml`：云端构建流程。
 
 ## 怎么构建

@@ -184,7 +184,7 @@ const proxiesListStoreKey = PageStorageKey<String>('proxies_list');
 const toolsStoreKey = PageStorageKey<String>('tools');
 const profilesStoreKey = PageStorageKey<String>('profiles');
 
-const defaultPrimaryColor = 0xFF33566E; // 水墨蓝
+const defaultPrimaryColor = 0xFF7FB2E5; // 马卡龙粉蓝
 
 const maxLogsLength = 1024;
 const maxRequestsLength = 2000;
@@ -197,15 +197,15 @@ const trafficSampleLength = 30;
 // The app's own orange-red, then iOS 27's system colors but the deeper blue of
 // earlier iOS, in the order of the macOS accent colors.
 const defaultPrimaryColors = [
-  defaultPrimaryColor, // 水墨蓝
-  0xFFB5522D, // 朱砂
-  0xFF9C6B30, // 赭石
-  0xFF4A6741, // 黛绿
-  0xFF5B4A68, // 紫檀
-  0xFF8A6D4B, // 驼色
-  0xFF2B2B2B, // 墨黑
-  0xFF6E7F7A, // 青灰
-  0xFF7A3B2E, // 绛红
+  defaultPrimaryColor, // 粉蓝
+  0xFFF2A7C3, // 粉粉
+  0xFF8FD0B2, // 粉绿
+  0xFFEFC65C, // 粉黄
+  0xFFB7A6E8, // 薰衣草紫
+  0xFFF5B08C, // 蜜桃
+  0xFF7FD1C0, // 薄荷
+  0xFFC9A27E, // 奶茶
+  0xFFF28B82, // 珊瑚粉
 ];
 
 const scriptTemplate = '''

@@ -85,7 +85,7 @@ ColorScheme _cachedColorScheme(
         seedColor: seedColor,
         brightness: brightness,
         style: style,
-      ).toPureBlack(pureBlack).inkWash(brightness);
+      ).toPureBlack(pureBlack).macaron(brightness);
   _colorSchemes[key] = colorScheme;
   if (_colorSchemes.length > _maxCachedColorSchemes) {
     _colorSchemes.remove(_colorSchemes.keys.first);
@@ -122,33 +122,34 @@ Brightness currentBrightness(Ref ref) {
   };
 }
 
-
-/// 墨行水墨表面：浅色宣纸米白、深色墨黑，描边带墨色。
-extension InkWashColorScheme on ColorScheme {
-  ColorScheme inkWash(Brightness brightness) {
+/// 墨行马卡龙表面：浅色奶油底配粉彩层级，深色柔和深灰紫配粉彩点缀。
+extension MacaronColorScheme on ColorScheme {
+  ColorScheme macaron(Brightness brightness) {
     if (brightness == Brightness.light) {
       return copyWith(
-        surface: const Color(0xFFF6EDE0),
-        surfaceContainerLowest: const Color(0xFFFBF6EC),
-        surfaceContainerLow: const Color(0xFFF1E6D2),
-        surfaceContainer: const Color(0xFFEBDCC2),
-        surfaceContainerHigh: const Color(0xFFE3D0AE),
-        surfaceContainerHighest: const Color(0xFFDBC49A),
-        onSurface: const Color(0xFF2B2620),
-        outline: const Color(0xFF8A7A63),
-        outlineVariant: const Color(0xFFC9B892),
+        surface: const Color(0xFFFFF9F0),
+        surfaceContainerLowest: const Color(0xFFFFFEFA),
+        surfaceContainerLow: const Color(0xFFFFF3E4),
+        surfaceContainer: const Color(0xFFFCEBE3),
+        surfaceContainerHigh: const Color(0xFFF8E2EA),
+        surfaceContainerHighest: const Color(0xFFF0DFF0),
+        onSurface: const Color(0xFF4A3F3A),
+        onSurfaceVariant: const Color(0xFF8A7A72),
+        outline: const Color(0xFFC9AFA6),
+        outlineVariant: const Color(0xFFF0DCD2),
       );
     }
     return copyWith(
-      surface: const Color(0xFF171512),
-      surfaceContainerLowest: const Color(0xFF100E0C),
-      surfaceContainerLow: const Color(0xFF1E1B17),
-      surfaceContainer: const Color(0xFF26221C),
-      surfaceContainerHigh: const Color(0xFF2F2A22),
-      surfaceContainerHighest: const Color(0xFF383228),
-      onSurface: const Color(0xFFE8DCC8),
-      outline: const Color(0xFF7A6C55),
-      outlineVariant: const Color(0xFF4A4234),
+      surface: const Color(0xFF2A2530),
+      surfaceContainerLowest: const Color(0xFF211D28),
+      surfaceContainerLow: const Color(0xFF322B3A),
+      surfaceContainer: const Color(0xFF3A3244),
+      surfaceContainerHigh: const Color(0xFF443A50),
+      surfaceContainerHighest: const Color(0xFF4E435C),
+      onSurface: const Color(0xFFF3E9E2),
+      onSurfaceVariant: const Color(0xFFCBBCC4),
+      outline: const Color(0xFF8E7D94),
+      outlineVariant: const Color(0xFF554A61),
     );
   }
 }

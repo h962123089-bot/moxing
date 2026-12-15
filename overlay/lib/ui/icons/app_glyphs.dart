@@ -5,41 +5,48 @@ import 'package:prism_ui/icons/glyph.dart';
 import 'package:prism_ui/icons/glyphs.dart';
 
 abstract final class AppGlyphs {
-  // 墨行: a seal stamp for the overview tab.
+  // 墨行马卡龙: a round gauge with a needle dot for the overview tab.
   static const dashboard = Glyph([
-    GlyphBox(4, 4, 20, 20, 3),
-    GlyphBox(7.5, 7.5, 16.5, 16.5, 1.5, role: GlyphRole.detail),
-    GlyphCircle(12, 12, 1.6, role: GlyphRole.detail, solid: true),
+    GlyphArc(12, 13.5, 8.2, math.pi * 1.02, math.pi * 0.96),
+    GlyphPolyline([
+      GlyphVertex(12, 13.5),
+      GlyphVertex(16.2, 9.3),
+    ], role: GlyphRole.detail),
+    GlyphCircle(12, 13.5, 1.7, role: GlyphRole.detail, solid: true),
+    GlyphPolyline([
+      GlyphVertex(5, 19.5),
+      GlyphVertex(19, 19.5),
+    ], role: GlyphRole.line),
   ]);
 
-  // 墨行: the two brush strokes and dot of the app mark.
+  // 墨行马卡龙: two rounded capsules and a dot, the app mark, for nodes.
   static const proxies = Glyph([
+    GlyphPolyline([GlyphVertex(5.5, 14.5), GlyphVertex(18.5, 6.5)]),
     GlyphPolyline([
-      GlyphVertex(5, 15.5),
-      GlyphVertex(19, 5.5),
-    ]),
+      GlyphVertex(7.5, 19),
+      GlyphVertex(16.5, 13.5),
+    ], role: GlyphRole.detail),
+    GlyphCircle(9, 20, 1.5, role: GlyphRole.detail, solid: true),
+  ]);
+
+  // 墨行马卡龙: a rounded list card with dots for subscriptions.
+  static const profiles = Glyph([
+    GlyphBox(4, 4, 20, 20, 5),
+    GlyphCircle(8, 8.5, 1.3, role: GlyphRole.detail, solid: true),
     GlyphPolyline([
-      GlyphVertex(7.5, 19.5),
+      GlyphVertex(11.5, 8.5),
+      GlyphVertex(16.5, 8.5),
+    ], role: GlyphRole.detail),
+    GlyphCircle(8, 12.5, 1.3, role: GlyphRole.detail, solid: true),
+    GlyphPolyline([
+      GlyphVertex(11.5, 12.5),
       GlyphVertex(16.5, 12.5),
     ], role: GlyphRole.detail),
-    GlyphCircle(9.5, 20, 1.4, role: GlyphRole.detail, solid: true),
-  ]);
-
-  // 墨行: a hanging scroll for subscriptions.
-  static const profiles = Glyph([
+    GlyphCircle(8, 16.5, 1.3, role: GlyphRole.detail, solid: true),
     GlyphPolyline([
-      GlyphVertex(4, 4.5),
-      GlyphVertex(20, 4.5),
-    ]),
-    GlyphBox(6.5, 4.5, 17.5, 19.5, 1),
-    GlyphPolyline([
-      GlyphVertex(12, 8),
-      GlyphVertex(12, 16),
+      GlyphVertex(11.5, 16.5),
+      GlyphVertex(14.5, 16.5),
     ], role: GlyphRole.detail),
-    GlyphPolyline([
-      GlyphVertex(4, 19.5),
-      GlyphVertex(20, 19.5),
-    ], role: GlyphRole.line),
   ]);
 
   static const requests = Glyph([
@@ -141,18 +148,13 @@ abstract final class AppGlyphs {
     ], role: GlyphRole.detail),
   ]);
 
-  // 墨行: a writing brush for tools.
+  // 墨行马卡龙: a rounded wrench for tools.
   static const tools = Glyph([
-    GlyphPolyline([
-      GlyphVertex(17.5, 3.5),
-      GlyphVertex(10, 13),
-    ]),
-    GlyphPolyline([
-      GlyphVertex(10, 13),
-      GlyphVertex(5.5, 19.5),
-      GlyphVertex(11.5, 15.5),
-    ], closed: true),
-    GlyphCircle(18.5, 18.5, 1.4, role: GlyphRole.detail, solid: true),
+    GlyphPath(
+      'M15.5 4.5 A5 5 0 1 0 19.5 8.5 L14 14 A2.4 2.4 0 0 1 10.6 14 '
+      'L5.2 19.4 A2 2 0 0 1 2.4 16.6 L7.8 11.2 A2.4 2.4 0 0 1 7.8 7.8 Z',
+    ),
+    GlyphCircle(16.8, 16.8, 1.4, role: GlyphRole.detail, solid: true),
   ]);
 
   static const target = Glyph([

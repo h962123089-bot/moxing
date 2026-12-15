@@ -21,9 +21,10 @@ EdgeInsets dashboardCardPadding(DashboardDensity density) => switch (density) {
   DashboardDensity.mobile => LargeCardInsets.narrow,
 };
 
+// 墨行马卡龙: rounder cards than upstream.
 double dashboardCardRadius(DashboardDensity density) => density.isDesktop
-    ? DashboardCorner.desktopCard
-    : DashboardCorner.mobileCard;
+    ? DashboardCorner.desktopCard + 4
+    : DashboardCorner.mobileCard + 4;
 
 class DashboardCard extends StatelessWidget {
   const DashboardCard({
@@ -63,13 +64,15 @@ class DashboardCard extends StatelessWidget {
     final card = Container(
       clipBehavior: clipBehavior,
       decoration: ShapeDecoration(color: color, shape: shape),
-      // 墨行: a hairline ink edge, like a mounted scroll border.
+      // 墨行马卡龙: a soft pastel edge around the cream card.
       foregroundDecoration: ShapeDecoration(
         shape: shape.copyWith(
           side: side == BorderSide.none
               ? BorderSide(
-                  color: context.colorScheme.outlineVariant
-                      .withValues(alpha: 0.55),
+                  color: context.colorScheme.outlineVariant.withValues(
+                    alpha: 0.85,
+                  ),
+                  width: 1.2,
                 )
               : side,
         ),
@@ -87,7 +90,21 @@ class DashboardCard extends StatelessWidget {
     final shadowed = CustomPaint(
       painter: _CardShadowPainter(
         shape: shape,
-        shadows: DashboardShadows.e1(context),
+        shadows: context.colorScheme.brightness == Brightness.dark
+            ? DashboardShadows.e1(context)
+            : const [
+                BoxShadow(
+                  color: Color(0x14E8A0B4),
+                  offset: Offset(0, 2),
+                  blurRadius: 10,
+                ),
+                BoxShadow(
+                  color: Color(0x1AD9B48F),
+                  offset: Offset(0, 10),
+                  blurRadius: 24,
+                  spreadRadius: -6,
+                ),
+              ],
         opaque: color.a == 1,
         textDirection: Directionality.of(context),
       ),
