@@ -1,0 +1,1901 @@
+{
+ "version": "2026.12.2",
+ "packs": [
+  {
+   "id": "cache",
+   "name": "通用缓存规则",
+   "desc": "缓存、缩略图与图片加载库缓存目录整包清理，含已安装应用缓存",
+   "source": "SD Maid AppCleaner / 清浊通用缓存思路",
+   "rules": [
+    {
+     "kind": 1,
+     "pattern": "cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "caches",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": ".cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "app_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "webcache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "image_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "diskcache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "tmp",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "temp",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": ".thumbnails",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "thumbnails",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "thumbnail",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": ".thumb",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "crash",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "crashes",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "tombstones",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "anr",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "adcache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "httpcache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "http_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "imgcache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "imagecache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "videocache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "video_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "audio_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "pic_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": ".pic_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "glide_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "fresco_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "coil_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "network_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "gpu_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "shader_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "dex_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "mediacache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "media_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "download_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "update_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "patch_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": ".webview",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "webviewcache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "okcache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 8,
+     "pattern": "appcache",
+     "category": "已安装应用缓存",
+     "checked": false,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "pushcache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "splashcache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "adx_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    }
+   ]
+  },
+  {
+   "id": "log",
+   "name": "日志与崩溃规则",
+   "desc": "日志目录与日志文件、崩溃转储清理",
+   "source": "SD Maid SystemCleaner 思路",
+   "rules": [
+    {
+     "kind": 1,
+     "pattern": "log",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "logs",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "xlog",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "crash_log",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "crashlog",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "bugreport",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "debug_log",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "oppo_log",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 1,
+     "pattern": "coloros_log",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 2,
+     "pattern": ".log",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 40
+    },
+    {
+     "kind": 2,
+     "pattern": ".log.txt",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 40
+    },
+    {
+     "kind": 2,
+     "pattern": ".xlog",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 40
+    },
+    {
+     "kind": 2,
+     "pattern": ".tlog",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 40
+    },
+    {
+     "kind": 2,
+     "pattern": ".alog",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 40
+    },
+    {
+     "kind": 2,
+     "pattern": ".slog",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 40
+    },
+    {
+     "kind": 2,
+     "pattern": ".klog",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 40
+    },
+    {
+     "kind": 5,
+     "pattern": ".log.",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 40
+    },
+    {
+     "kind": 2,
+     "pattern": ".logcat",
+     "category": "残留日志",
+     "checked": true,
+     "note": "",
+     "priority": 40
+    }
+   ]
+  },
+  {
+   "id": "system",
+   "name": "系统垃圾规则",
+   "desc": "临时文件、未完成下载、跨平台系统垃圾与系统回收站目录",
+   "source": "SD Maid SystemCleaner / Mac·Linux 文件思路",
+   "rules": [
+    {
+     "kind": 2,
+     "pattern": ".tmp",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".temp",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".part",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".crdownload",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".download",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".dmp",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".hprof",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".trace",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".stacktrace",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".crash",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".dump",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".chk",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".partial",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".aria2",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".!ut",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".bc!",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".td",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".xltd",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".downloading",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".incomplete",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".opdownload",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".qdownload",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".swp",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 2,
+     "pattern": ".swo",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 4,
+     "pattern": ".ds_store",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 4,
+     "pattern": "thumbs.db",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 4,
+     "pattern": "ehthumbs.db",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 4,
+     "pattern": "desktop.ini",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 4,
+     "pattern": ".directory",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 3,
+     "pattern": ".thumbdata",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 3,
+     "pattern": "._",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 3,
+     "pattern": ".fuse_hidden",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 3,
+     "pattern": "hs_err_pid",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 3,
+     "pattern": "replay_pid",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "",
+     "priority": 30
+    },
+    {
+     "kind": 6,
+     "pattern": "LOST.DIR",
+     "category": "回收站残留",
+     "checked": false,
+     "note": "系统回收站/丢失簇目录",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "found.000",
+     "category": "回收站残留",
+     "checked": false,
+     "note": "系统回收站/丢失簇目录",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "$RECYCLE.BIN",
+     "category": "回收站残留",
+     "checked": false,
+     "note": "系统回收站/丢失簇目录",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "RECYCLER",
+     "category": "回收站残留",
+     "checked": false,
+     "note": "系统回收站/丢失簇目录",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "System Volume Information",
+     "category": "回收站残留",
+     "checked": false,
+     "note": "系统回收站/丢失簇目录",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": ".Trash",
+     "category": "回收站残留",
+     "checked": false,
+     "note": "系统回收站/丢失簇目录",
+     "priority": 0
+    }
+   ]
+  },
+  {
+   "id": "pkg",
+   "name": "安装包与备份规则",
+   "desc": "安装包（含分包格式）、备份残留与回收站待清除文件，只列不默认勾",
+   "source": "清浊 APK/重复体系 / SD Maid 回收站思路",
+   "rules": [
+    {
+     "kind": 2,
+     "pattern": ".apk",
+     "category": "安装包",
+     "checked": false,
+     "note": "",
+     "priority": 20
+    },
+    {
+     "kind": 2,
+     "pattern": ".apks",
+     "category": "安装包",
+     "checked": false,
+     "note": "",
+     "priority": 20
+    },
+    {
+     "kind": 2,
+     "pattern": ".xapk",
+     "category": "安装包",
+     "checked": false,
+     "note": "",
+     "priority": 20
+    },
+    {
+     "kind": 2,
+     "pattern": ".apkm",
+     "category": "安装包",
+     "checked": false,
+     "note": "",
+     "priority": 20
+    },
+    {
+     "kind": 2,
+     "pattern": ".aab",
+     "category": "安装包",
+     "checked": false,
+     "note": "",
+     "priority": 20
+    },
+    {
+     "kind": 2,
+     "pattern": ".bak",
+     "category": "备份残留",
+     "checked": false,
+     "note": "",
+     "priority": 50
+    },
+    {
+     "kind": 2,
+     "pattern": ".old",
+     "category": "备份残留",
+     "checked": false,
+     "note": "",
+     "priority": 50
+    },
+    {
+     "kind": 2,
+     "pattern": ".orig",
+     "category": "备份残留",
+     "checked": false,
+     "note": "",
+     "priority": 50
+    },
+    {
+     "kind": 2,
+     "pattern": ".backup",
+     "category": "备份残留",
+     "checked": false,
+     "note": "",
+     "priority": 50
+    },
+    {
+     "kind": 3,
+     "pattern": ".trashed-",
+     "category": "回收站残留",
+     "checked": false,
+     "note": "",
+     "priority": 10
+    },
+    {
+     "kind": 7,
+     "pattern": "/.trash/",
+     "category": "回收站残留",
+     "checked": false,
+     "note": "",
+     "priority": 10
+    },
+    {
+     "kind": 7,
+     "pattern": "/.trashes/",
+     "category": "回收站残留",
+     "checked": false,
+     "note": "",
+     "priority": 10
+    }
+   ]
+  },
+  {
+   "id": "residual",
+   "name": "卸载残留规则",
+   "desc": "已卸载应用在 Android/data、obb、media 与顶层留下的包名目录",
+   "source": "SD Maid CorpseFinder 思路",
+   "rules": [
+    {
+     "kind": 8,
+     "pattern": "residual",
+     "category": "已卸载应用残留",
+     "checked": false,
+     "note": "",
+     "priority": 0
+    }
+   ]
+  },
+  {
+   "id": "chat",
+   "name": "微信/QQ专清规则",
+   "desc": "微信/QQ 图片、视频、语音、表情、文件与日志缓存明细，只列不默认勾，不碰聊天记录",
+   "source": "清浊微信/QQ专清思路",
+   "rules": [
+    {
+     "kind": 8,
+     "pattern": "chat",
+     "category": "微信/QQ专清",
+     "checked": false,
+     "note": "",
+     "priority": 0
+    }
+   ]
+  },
+  {
+   "id": "apppaths",
+   "name": "应用专属缓存路径",
+   "desc": "抖音、淘宝、支付宝、B站等主流应用的已知缓存目录",
+   "source": "主流清理软件应用专清路径思路",
+   "rules": [
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.ss.android.ugc.aweme/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "抖音缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.ss.android.ugc.aweme/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "抖音缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.smile.gifmaker/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "快手缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.smile.gifmaker/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "快手缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.taobao.taobao/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "淘宝缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.taobao.taobao/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "淘宝缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.tmall.wireless/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "天猫缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.tmall.wireless/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "天猫缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.jingdong.app.mall/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "京东缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.jingdong.app.mall/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "京东缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.xunmeng.pinduoduo/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "拼多多缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.xunmeng.pinduoduo/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "拼多多缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.eg.android.AlipayGphone/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "支付宝缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.eg.android.AlipayGphone/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "支付宝缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.sina.weibo/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "微博缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.sina.weibo/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "微博缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/tv.danmaku.bili/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "哔哩哔哩缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/tv.danmaku.bili/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "哔哩哔哩缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.xingin.xhs/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "小红书缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.xingin.xhs/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "小红书缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.sankuai.meituan/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "美团缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.sankuai.meituan/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "美团缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/me.ele/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "饿了么缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/me.ele/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "饿了么缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.autonavi.minimap/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "高德地图缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.autonavi.minimap/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "高德地图缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.baidu.BaiduMap/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "百度地图缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.baidu.BaiduMap/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "百度地图缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.baidu.searchbox/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "百度缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.baidu.searchbox/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "百度缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.netease.cloudmusic/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "网易云音乐缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.netease.cloudmusic/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "网易云音乐缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.tencent.qqmusic/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "QQ音乐缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.tencent.qqmusic/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "QQ音乐缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.youku.phone/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "优酷缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.youku.phone/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "优酷缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.qiyi.video/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "爱奇艺缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.qiyi.video/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "爱奇艺缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.tencent.qqlive/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "腾讯视频缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.tencent.qqlive/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "腾讯视频缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.quark.browser/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "夸克缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.quark.browser/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "夸克缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.UCMobile/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "UC浏览器缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.UCMobile/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "UC浏览器缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.android.chrome/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "Chrome缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.android.chrome/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "Chrome缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.zhihu.android/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "知乎缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.zhihu.android/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "知乎缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.ss.android.article.news/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "今日头条缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.ss.android.article.news/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "今日头条缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.ss.android.article.video/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "西瓜视频缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.ss.android.article.video/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "西瓜视频缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/air.tv.douyu.android/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "斗鱼缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/air.tv.douyu.android/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "斗鱼缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.duowan.kiwi/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "虎牙缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.duowan.kiwi/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "虎牙缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.immomo.momo/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "陌陌缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.immomo.momo/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "陌陌缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.shizhuang.duapp/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "得物缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.shizhuang.duapp/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "得物缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.taobao.idlefish/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "闲鱼缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.taobao.idlefish/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "闲鱼缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.wuba.zhuanzhuan/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "转转缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.wuba.zhuanzhuan/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "转转缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/ctrip.android.view/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "携程缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/ctrip.android.view/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "携程缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.Qunar/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "去哪儿缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.Qunar/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "去哪儿缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.taobao.trip/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "飞猪缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.taobao.trip/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "飞猪缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.MobileTicket/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "铁路12306缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.MobileTicket/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "铁路12306缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.sdu.didi.psnger/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "滴滴出行缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.sdu.didi.psnger/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "滴滴出行缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.jingyao.easybike/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "哈啰缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.jingyao.easybike/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "哈啰缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.gotokeep.keep/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "keep缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.gotokeep.keep/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "keep缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.youdao.dict/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "网易有道词典缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.youdao.dict/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "网易有道词典缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/cn.wps.moffice_eng/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "WPS缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/cn.wps.moffice_eng/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "WPS缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.alibaba.android.rimet/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "钉钉缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.alibaba.android.rimet/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "钉钉缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.ss.android.lark/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "飞书缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.ss.android.lark/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "飞书缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.tencent.wework/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "企业微信缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.tencent.wework/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "企业微信缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/org.telegram.messenger/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "Telegram缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/org.telegram.messenger/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "Telegram缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.whatsapp/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "WhatsApp缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.whatsapp/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "WhatsApp缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.instagram.android/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "Instagram缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.instagram.android/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "Instagram缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.google.android.youtube/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "YouTube缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.google.android.youtube/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "YouTube缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.spotify.music/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "Spotify缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.spotify.music/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "Spotify缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.netflix.mediaclient/cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "Netflix缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "Android/data/com.netflix.mediaclient/code_cache",
+     "category": "缓存与临时文件",
+     "checked": true,
+     "note": "Netflix缓存",
+     "priority": 0
+    },
+    {
+     "kind": 6,
+     "pattern": "MIUI/debug_log",
+     "category": "残留日志",
+     "checked": true,
+     "note": "小米调试日志",
+     "priority": 0
+    }
+   ]
+  },
+  {
+   "id": "media",
+   "name": "截图与相似图片规则",
+   "desc": "截图目录/命名识别与相似图片分组（保留最大一张）",
+   "source": "主流清理软件截图/相似体系",
+   "rules": [
+    {
+     "kind": 8,
+     "pattern": "screenshot",
+     "category": "截图文件",
+     "checked": false,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 8,
+     "pattern": "similar",
+     "category": "相似图片",
+     "checked": false,
+     "note": "",
+     "priority": 0
+    }
+   ]
+  },
+  {
+   "id": "dup",
+   "name": "大文件与重复规则",
+   "desc": "超阈值大文件与内容重复文件（每组保留原件）",
+   "source": "SD Maid Duplicates / 清浊重复体系",
+   "rules": [
+    {
+     "kind": 8,
+     "pattern": "large",
+     "category": "大文件",
+     "checked": false,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 8,
+     "pattern": "dup",
+     "category": "重复文件",
+     "checked": false,
+     "note": "",
+     "priority": 0
+    }
+   ]
+  },
+  {
+   "id": "empty",
+   "name": "空文件与空文件夹规则",
+   "desc": "0 字节空文件与嵌套空目录（只报最上层）",
+   "source": "SD Maid Empty folders 思路",
+   "rules": [
+    {
+     "kind": 8,
+     "pattern": "emptyfile",
+     "category": "空文件",
+     "checked": false,
+     "note": "",
+     "priority": 0
+    },
+    {
+     "kind": 8,
+     "pattern": "emptydir",
+     "category": "空文件夹",
+     "checked": false,
+     "note": "",
+     "priority": 0
+    }
+   ]
+  }
+ ]
+}
