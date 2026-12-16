@@ -2251,18 +2251,12 @@ function main(params, profileName) {
 
     const groups = [];
 
+    // 主代理必须 select：smart 会按延迟/权重自动选地区，覆盖用户手动选的地区，出口不跟随。
+    // 地区组内部仍 smart 自动选最快节点；手动选地区后新连接立即走该地区。
     groups.push({
         name: "主代理",
-        type: "smart",
-        url: TEST_URL_PROXY,
-        interval: 600,
-        tolerance: 50,
-        lazy: true,
-        timeout: 5000,
-        "max-failed-times": 3,
-        "expected-status": 204,
+        type: "select",
         icon: GROUP_ICONS.proxy,
-        "policy-priority": "香港|日本|新加坡|台湾|韩国:1.3",
         proxies: hasActiveRegions
             ? [
                   ...activeRegionNames,
@@ -2277,14 +2271,7 @@ function main(params, profileName) {
     // 静态：收全部节点（排除 direct / reject 与信息类节点），无可用节点时填充 REJECT 占位避免空组报错
     groups.push({
         name: "静态",
-        type: "smart",
-        url: TEST_URL_PROXY,
-        interval: 600,
-        tolerance: 50,
-        lazy: true,
-        timeout: 5000,
-        "max-failed-times": 3,
-        "expected-status": 204,
+        type: "select",
         icon: GROUP_ICONS.static,
         proxies: usableNames.length > 0 ? usableNames : ["REJECT"],
         "empty-fallback": "REJECT"
@@ -2321,28 +2308,13 @@ function main(params, profileName) {
 
     // App 策略组：proxies 前列为切换目标，后列订阅节点本身，两者缺一不可
     apps.forEach(app => {
-        // prefer 地区组排到首位即成为该组默认出口（地区组不存在时自动跳过）
-        const head =
-            app.prefer && activeRegionNames.includes(app.prefer)
-                ? [
-                      app.prefer,
-                      ...appProxiesList.filter(n => n !== app.prefer)
-                  ]
-                : appProxiesList;
+        // 应用组 select 且默认跟随主代理：否则 smart 独立自动选地区，
+        // 用户在主代理换地区对 AI/流媒体等流量不生效。需要时可在应用组内手动改地区覆盖。
         groups.push({
             name: app.name,
-            type: "smart",
-            url: app.test || TEST_URL_PROXY,
-            interval: 600,
-            tolerance: 50,
-            lazy: true,
-            timeout: 5000,
-            "max-failed-times": 3,
+            type: "select",
             icon: app.icon,
-proxies: head,
-            ...(app.prefer && activeRegionNames.includes(app.prefer)
-                ? { "policy-priority": app.prefer + ":1.5" }
-                : {})
+            proxies: appProxiesList
         });
     });
 
@@ -2397,16 +2369,8 @@ proxies: head,
     // 兜底必须保持为最后一个策略组，默认出口为主代理
     groups.push({
         name: "兜底",
-        type: "smart",
-        url: TEST_URL_PROXY,
-        interval: 600,
-        tolerance: 50,
-        lazy: true,
-        timeout: 5000,
-        "max-failed-times": 3,
-        "expected-status": 204,
+        type: "select",
         icon: GROUP_ICONS.final,
-        "policy-priority": "香港|日本|新加坡|台湾|韩国:1.3",
         proxies: appProxiesList
     });
 
