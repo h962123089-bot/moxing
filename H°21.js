@@ -19,9 +19,21 @@ const ICONS = {
   dev: ICON_BASE + "/dev.svg",
   final: ICON_BASE + "/final.svg",
   regionRate: ICON_BASE + "/region-rate.svg",
+  premium: ICON_BASE + "/premium.svg",
 };
 
 const TEST_URL = "https://www.gstatic.com/generate_204";
+
+// 银行/支付：显式走「国内流量」（默认直连）且不用 fake-ip（真 IP），
+// 避免 .com 银行域名掉进兜底代理、或 fake-ip 触发银行风控/网络异常
+const FINANCE_DOMAINS = [
+  "icbc.com.cn", "ccb.com", "abchina.com", "bankcomm.com", "boc.cn",
+  "psbc.com", "cmbchina.com", "spdb.com.cn", "cib.com.cn", "cebbank.com",
+  "cmbc.com.cn", "citicbank.com", "pingan.com", "hxb.com.cn", "cgbchina.com.cn",
+  "bankofbeijing.com.cn", "bankofshanghai.com", "jsbchina.cn", "nbcb.com.cn",
+  "hzbank.com.cn", "njcb.com.cn", "unionpay.com", "95516.com",
+  "alipay.com", "tenpay.com", "mybank.cn", "webank.com"
+];
 
 // 地区识别表：[显示名, 匹配词...]，按顺序命中第一个
 const REGIONS = [
@@ -43,7 +55,7 @@ const REGIONS = [
    "哈尔滨", "Harbin", "济南", "Jinan", "沈阳", "Shenyang", "长春", "Changchun", "石家庄", "太原",
    "南昌", "贵阳", "南宁", "兰州", "海口", "乌鲁木齐", "呼和浩特", "银川", "西宁", "拉萨"],
   ["🇯🇵 日本", "日本", "Japan", "JP", "Tokyo", "东京", "東京", "Osaka", "大阪", "Nagoya", "名古屋", "Fukuoka", "福冈", "Yokohama", "横滨"],
-  ["🇰🇷 韩国", "韩国", "韓國", "Korea", "KR", "Seoul", "首尔", "Busan", "釜山", "Incheon", "仁川"],
+  ["🇰🇷 韩国", "韩国", "韓國", "南韩", "韩区", "한국", "South Korea", "Korea", "KR", "ICN", "SEL", "Seoul", "首尔", "首爾", "Busan", "釜山", "Incheon", "仁川", "韩"],
   ["🇸🇬 新加坡", "新加坡", "Singapore", "SG", "狮城"],
   ["🇺🇸 美国", "美国", "美國", "United States", "USA", "US", "America", "Los Angeles", "洛杉矶", "San Jose", "圣何塞", "Seattle", "西雅图", "New York", "纽约", "Chicago", "芝加哥", "Dallas", "达拉斯", "California", "加利福尼亚", "San Francisco", "旧金山", "SFO", "LAX", "Phoenix", "凤凰城", "Denver", "丹佛", "Atlanta", "亚特兰大", "Houston", "休斯顿", "Miami", "迈阿密", "Portland", "波特兰", "Las Vegas", "拉斯维加斯", "Ashburn", "Virginia", "弗吉尼亚", "Oregon", "俄勒冈", "Indiana", "Texas", "德克萨斯", "Boston", "波士顿", "Washington", "华盛顿", "Silicon Valley", "硅谷"],
   ["🇬🇧 英国", "英国", "英國", "United Kingdom", "UK", "GB", "London", "伦敦", "Manchester", "曼彻斯特", "Edinburgh", "爱丁堡"],
@@ -252,6 +264,11 @@ function isJunkNode(node) {
 }
 
 function regionOf(name) {
+  // 只有国旗表情、没有国家文字的节点名（如「🇰🇷 01 | 1x」）也要认
+  for (const [label] of REGIONS) {
+    const flag = label.split(" ")[0];
+    if (flag && name.includes(flag)) return label;
+  }
   for (const [label, ...words] of REGIONS) {
     for (const w of words) {
       if (/^[A-Z]{2,3}$/.test(w)) {
@@ -360,13 +377,17 @@ function main(params) {
       ? smartGroup(label, hit)
       : smartGroup(`${label}（无）`, ["REJECT"]);
   };
-  const premium = pool("高倍率节点", n => multiplierOf(n) > 1 || /高倍/.test(n));
+  // 高倍率：可见策略组（第一项自动选最快，也可手动选具体高倍节点），无节点标（无）
+  const premiumNodes = nodes.filter(n => multiplierOf(n.name) > 1 || /高倍/.test(n.name)).map(n => n.name);
+  const premiumName = premiumNodes.length ? "高倍率节点" : "高倍率节点（无）";
+  const premiumAutoName = premiumNodes.length ? "高倍率自动" : "高倍率自动（无）";
+  const premiumAuto = smartGroup(premiumAutoName, premiumNodes.length ? premiumNodes : ["REJECT"]);
   const residential = pool("家宽节点", n => /家宽|住宅|家庭宽带|residential|\bISP\b/i.test(n));
 
   const groups = [];
   // 地区组（隐藏，内部自动选最快）
   for (const r of regionNames) groups.push(smartGroup(r, byRegion.get(r)));
-  groups.push(premium, residential);
+  groups.push(premiumAuto, residential);
 
   // 国内节点池：没有就明确标（无），不拿别的组冒充
   const cnNodes = byRegion.get(CN_REGION) || [];
@@ -397,14 +418,18 @@ function main(params) {
     }
   }
 
-  const mainMembers = [...regionNames, "地区·倍率", premium.name, residential.name];
-  const appMembers = ["主代理", ...regionNames, "地区·倍率", premium.name, residential.name];
+  const mainMembers = [...regionNames, "地区·倍率", premiumName, residential.name];
+  const appMembers = ["主代理", ...regionNames, "地区·倍率", premiumName, residential.name];
 
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
   groups.push(selectGroup("静态", nodes.map(n => n.name), ICONS.static, TEST_URL));
   groups.push(selectGroup("国内流量", domesticMembers, ICONS.cn, "https://www.baidu.com/"));
-  // 可见合并组：只放国家×倍率组合池，只挂一个图标（内部自动最快）
-  groups.push(selectGroup("地区·倍率", comboNames, ICONS.regionRate, TEST_URL));
+  // 可见合并组：国家×倍率组合池，只挂一个图标（内部自动最快）；高倍率策略组也放进来方便找
+  groups.push(selectGroup("地区·倍率", [premiumName, ...comboNames], ICONS.regionRate, TEST_URL));
+  // 高倍率可见策略组：自动选最快或手动选具体节点
+  groups.push(selectGroup(premiumName,
+    premiumNodes.length ? [premiumAutoName, ...premiumNodes] : ["REJECT"],
+    ICONS.premium, TEST_URL));
   for (const app of APPS) groups.push(selectGroup(app.name, appMembers, app.icon, app.test));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
 
@@ -418,6 +443,7 @@ function main(params) {
     "DOMAIN-SUFFIX,msftconnecttest.com,DIRECT",
     "DOMAIN-SUFFIX,msftncsi.com,DIRECT",
     "DST-PORT,123,DIRECT",
+    ...FINANCE_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},国内流量`),
     "RULE-SET,ads,REJECT"
   ];
   for (const app of APPS) {
@@ -480,7 +506,8 @@ function main(params) {
       "fake-ip-range": "198.18.0.1/16",
       "fake-ip-filter": ["*.lan", "*.local", "*.home.arpa", "+.in-addr.arpa", "+.ip6.arpa",
         "+.msftconnecttest.com", "+.msftncsi.com", "captive.apple.com", "+.ntp.org",
-        "time.apple.com", "time.windows.com", "localhost.ptlogin2.qq.com"],
+        "time.apple.com", "time.windows.com", "localhost.ptlogin2.qq.com",
+        ...FINANCE_DOMAINS.map(d => "+." + d)],
       "default-nameserver": ["223.5.5.5", "119.29.29.29"],
       nameserver: ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
       "proxy-server-nameserver": ["https://dns.alidns.com/dns-query", "223.5.5.5"],
