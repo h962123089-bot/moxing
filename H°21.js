@@ -26,6 +26,13 @@ const REGIONS = [
   ["🇹🇼 台湾", "台湾", "台灣", "Taiwan", "TW", "TPE"],
   // 国内排在香港/台湾之后，避免「中国香港」「中国台湾」被误判为国内节点
   ["🇨🇳 中国大陆", "中国大陆", "国内", "回国", "大陆", "China Mainland", "Mainland China", "China", "CN",
+   // 省/自治区（CN-云南、湖北BGP、内蒙01 这类只写省份的也要认）
+   "云南", "Yunnan", "内蒙古", "内蒙", "Inner Mongolia", "湖北", "Hubei", "湖南", "Hunan",
+   "河北", "Hebei", "河南", "Henan", "山东", "Shandong", "山西", "Shanxi", "陕西", "Shaanxi",
+   "安徽", "Anhui", "江西", "Jiangxi", "辽宁", "Liaoning", "吉林", "Jilin", "黑龙江", "Heilongjiang",
+   "江苏", "Jiangsu", "浙江", "Zhejiang", "广东", "Guangdong", "广西", "Guangxi", "四川", "Sichuan",
+   "贵州", "Guizhou", "海南", "Hainan", "甘肃", "Gansu", "青海", "Qinghai", "宁夏", "Ningxia",
+   "新疆", "Xinjiang", "西藏", "Tibet", "福建", "Fujian",
    "北京", "Beijing", "上海", "Shanghai", "广州", "Guangzhou", "深圳", "Shenzhen", "成都", "Chengdu",
    "杭州", "Hangzhou", "南京", "Nanjing", "武汉", "Wuhan", "西安", "重庆", "Chongqing", "天津", "Tianjin",
    "苏州", "Suzhou", "长沙", "Changsha", "郑州", "Zhengzhou", "青岛", "Qingdao", "厦门", "Xiamen",
@@ -78,6 +85,16 @@ const JUNK_PATTERNS = [
   /(官网|官網)(地址|链接|連結|域名)/, /(订阅|訂閱)(链接|連結|地址|更新)/,
   /(请|請)?(更新|刷新)(订阅|訂閱)/, /防失联|防失聯/, /(最新|备用|備用)(网址|網址|域名)/,
   /\b(official\s+(website|site|url)|subscribe|subscription\s+(link|url|expired))\b/i,
+  // 名字里带网址的一律是引流行（官网:https://…、tg群：https://t.me/…），正常节点名不会带 URL
+  /https?:\/\//i, /\bwww\.[\w-]+\.[a-z]{2,}/i, /\bt\.me\//i, /\btelegram\.me\//i,
+  /(官网|官網|网址|網址|域名)\s*[:：]/,
+  // 社群引流：tg群/QQ群/微信群/交流群/官方频道（「香港群岛」这类地名不受影响，群后不能跟岛）
+  /(tg|telegram|电报|電報|qq|微信|vx|v信|官方|交流|用户|用戶|粉丝|粉絲)\s*(群(?!岛|島)|频道|頻道|channel)/i,
+  /(群聊|加群|进群|進群|入群)/,
+  // 分隔行/分区标题：-----VIP CN-国内免流区-----、===香港节点===、***专线区***
+  /^\s*[-=_~*#+]{2,}.*[-=_~*#+]{2,}\s*$/,
+  /^\s*[-=_~*]{3,}\s*\S/, /\S\s*[-=_~*]{3,}\s*$/,
+  /(免流区|专区|專區|分区|分區|分组|分組|节点区|節點區|线路区|線路區)\s*[-=_~*]*$/,
   // 广告/推广/购买续费/客服引流
   /(广告|廣告)(推广|推廣|招商|位)/, /(推广|推廣)(广告|廣告|链接|連結)/, /招商(代理|加盟)?/,
   /(立即|点击|點擊)(购买|購買|续费|續費|充值)/, /(购买|購買|续费|續費|充值)(地址|链接|連結|优惠|優惠)/,
