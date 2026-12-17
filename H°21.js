@@ -1,6 +1,7 @@
 // H°21 — Concord 订阅覆写脚本（原创实现，2026-12-17 重写）
 // 设计：手动选择优先。主代理选地区，应用组默认跟随主代理，地区内部自动选最快节点。
 // 国内流量默认直连；订阅有国内节点时，可在「国内流量」组切到国内节点（免流用户用）。
+// 垃圾节点屏蔽：信息行/过期/剩余流量/官网广告/无效占位/完全重复自动过滤，不误杀正常节点。
 // 用法：在支持 JS 覆写的客户端中填入本脚本链接，刷新订阅即可。
 
 // 组图标：外部 SVG 链接（完整图案 + 安全边距，深浅界面都清晰）
@@ -57,8 +58,42 @@ const REGIONS = [
 const OTHER_REGION = "🌍 其他地区";
 const CN_REGION = "🇨🇳 中国大陆";
 
-// 订阅信息行（流量/到期/官网等），不是真节点
-const INFO_WORDS = ["剩余", "流量", "到期", "过期", "套餐", "官网", "网址", "订阅", "重置", "更新", "公告", "通知", "客服", "已用", "总计", "expire", "traffic", "remaining", "official"];
+// 垃圾节点屏蔽：只匹配明确的信息行/广告/失效表述，避免误杀
+// 例：「香港不限流量」「日本流量优化」「新加坡更新版」「试用节点」都是正常节点，不会被过滤。
+const JUNK_PATTERNS = [
+  // 剩余/已用流量、套餐信息
+  /剩余\s*(流量|時間|时间)?\s*[:：]?\s*[\d.]+\s*(gb|tb|mb|g|t)\b/i,
+  /(剩余|剩餘)(流量|時間|时间)/, /(流量)(剩余|剩餘|已用|用完|不足)/,
+  /(已用|總計|总计|总量|總量)(流量)?\s*[:：]?\s*[\d.]+\s*(gb|tb|mb|g|t)?\b/i,
+  /套餐(到期|剩余|剩餘|信息|流量|过期|過期)/, /流量(重置|包剩余|包剩餘)/, /重置(时间|時間|日期)/,
+  /\b(remaining|used|total)\s+(traffic|data|bandwidth)\b/i,
+  /\b(traffic|data)\s+(remaining|used|left)\b/i,
+  // 到期/过期/失效
+  /(到期|过期|過期)(时间|時間|日期|日)?\s*[:：]\s*\d/, /(套餐|订阅|訂閱|账号|帳號)(到期|过期|過期)/,
+  /(已|已经|已經)(到期|过期|過期|失效|下线|下線)/, /有效期(至|到|截止)/,
+  /\b(expir(e|es|ed|y|ation)|valid\s+until)\b\s*[:：]?\s*\d/i,
+  // 官网/网址/防失联/订阅链接
+  /(官方|最新|备用|備用|防失联|防失聯)(网站|網站|网址|網址|地址|域名|链接|連結)/,
+  /(官网|官網)(地址|链接|連結|域名|网址|網址)?\s*[:：]?\s+(https?:\/\/)?(www\.)?[\w-]+\.[a-z]{2,}/i,
+  /(官网|官網)(地址|链接|連結|域名)/, /(订阅|訂閱)(链接|連結|地址|更新)/,
+  /(请|請)?(更新|刷新)(订阅|訂閱)/, /防失联|防失聯/, /(最新|备用|備用)(网址|網址|域名)/,
+  /\b(official\s+(website|site|url)|subscribe|subscription\s+(link|url|expired))\b/i,
+  // 广告/推广/购买续费/客服引流
+  /(广告|廣告)(推广|推廣|招商|位)/, /(推广|推廣)(广告|廣告|链接|連結)/, /招商(代理|加盟)?/,
+  /(立即|点击|點擊)(购买|購買|续费|續費|充值)/, /(购买|購買|续费|續費|充值)(地址|链接|連結|优惠|優惠)/,
+  /(限时|限時|优惠|優惠)(活动|活動|套餐)/, /(联系|聯繫|添加)(客服|微信|qq|tg|telegram)/i,
+  /(客服|售后|售後)\s*(qq|微信|tg|telegram|[:：])/i, /(加入|进|進)(tg|telegram)?\s*(群|频道|頻道)/i,
+  /\b(advertisement|promotion|buy\s+now|renew\s+now|customer\s+service)\b/i,
+  // 公告通知/维护失效（明确不可用）
+  /(重要|维护|維護|系统|系統)?(公告|通知)\s*[:：]/, /^(公告|通知|维护|維護)([:：]|$)/,
+  /(节点|節點)(维护|維護|故障|失效|下线|下線|不可用)/, /(维护|維護)中\s*[:：]?$/,
+  // 纯信息占位：只有日期、只有流量数字、只有网址
+  /^\s*\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?\s*$/, /^\s*[\d.]+\s*(gb|tb|mb)\s*$/i,
+  /^\s*(https?:\/\/)?(www\.)?[\w-]+\.(com|net|org|xyz|top|vip|cc|io|me)\s*$/i
+];
+// 无效占位服务器（订阅模板残留），不是真节点
+const JUNK_SERVERS = ["example.com", "example.org", "your-server", "your_server",
+  "127.0.0.1", "0.0.0.0", "::1", "localhost"];
 
 // 应用分流：组名 -> {测速地址, 域名后缀列表}
 const APPS = [
@@ -107,9 +142,20 @@ function ruleSet(path, behavior) {
   };
 }
 
-function isInfoNode(name) {
-  const lower = name.toLowerCase();
-  return INFO_WORDS.some(w => lower.includes(w.toLowerCase()));
+function isJunkNode(node) {
+  const name = String(node.name || "").trim();
+  if (!name) return true;
+  // 名字里没有任何文字/数字（纯符号表情占位）
+  if (!/[0-9A-Za-z\u4e00-\u9fff]/.test(name)) return true;
+  if (JUNK_PATTERNS.some(re => re.test(name))) return true;
+  // 结构无效：缺类型/服务器/端口，或占位服务器、直连/拒绝伪节点
+  const type = String(node.type || "").toLowerCase();
+  if (!type || type === "direct" || type === "reject" || type === "dns") return true;
+  const server = String(node.server || "").trim().toLowerCase();
+  if (!server || JUNK_SERVERS.includes(server)) return true;
+  const port = Number(node.port);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return true;
+  return false;
 }
 
 function regionOf(name) {
@@ -147,12 +193,18 @@ function main(params) {
     throw new Error("H°21: 订阅里没有可用节点（需要平铺 proxies 格式）");
   }
 
-  // 清理节点：去掉信息行、重名加序号、剔除客户端不支持的字段
+  // 清理节点：屏蔽垃圾节点（信息行/广告/失效/无效占位/完全重复）、重名加序号、剔除不支持字段
   const dropFields = ["tun", "external-ui", "external-ui-url"];
   const seen = new Map();
+  const seenExact = new Set();
   const nodes = [];
   for (const raw of params.proxies) {
-    if (!raw || !raw.name || isInfoNode(String(raw.name))) continue;
+    if (!raw || isJunkNode(raw)) continue;
+    // 完全重复（同名+同类型+同服务器+同端口）只留一个；同服务器不同名是别名，保留
+    const exactKey = [String(raw.name).trim(), String(raw.type).toLowerCase(),
+      String(raw.server).toLowerCase(), Number(raw.port)].join("|");
+    if (seenExact.has(exactKey)) continue;
+    seenExact.add(exactKey);
     const node = Object.assign({}, raw);
     for (const f of dropFields) delete node[f];
     let name = String(node.name).trim();
