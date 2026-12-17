@@ -2,7 +2,7 @@
 // 与 Concord 版同功能，地区组用 mihomo 支持的 url-test（mihomo 不支持 smart）。
 // 设计：手动选择优先。主代理选地区，应用组默认跟随主代理，地区内部自动选最快节点。
 // 国内流量默认直连；订阅有国内节点时，可在「国内流量」组切到国内节点（免流用户用）。
-// 分组：可见「按地区」「按倍率」组，地区/倍率池内部自动选最快。
+// 分组：可见「地区·倍率」合并组，地区/倍率池内部自动选最快。
 // 垃圾节点屏蔽：信息行/过期/剩余流量/官网广告/无效占位/完全重复自动过滤，不误杀正常节点。
 // 用法：在支持 JS 覆写的客户端中填入本脚本链接，刷新订阅即可。
 
@@ -297,15 +297,14 @@ function main(params) {
   });
   groups.push(...rateBuckets);
 
-  const mainMembers = [...regionNames, "📍 按地区", "💰 按倍率", premium.name, residential.name];
+  const mainMembers = [...regionNames, "地区·倍率", premium.name, residential.name];
   const appMembers = ["主代理", ...regionNames];
 
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
   groups.push(selectGroup("静态", nodes.map(n => n.name), ICONS.static, TEST_URL));
   groups.push(selectGroup("国内流量", domesticMembers, ICONS.cn, "https://www.baidu.com/"));
-  // 可见分组：按地区选地区组（内部自动最快）；按倍率选倍率池（内部自动最快）
-  groups.push(selectGroup("📍 按地区", regionNames, ICONS.proxy, TEST_URL));
-  groups.push(selectGroup("💰 按倍率", rateBuckets.map(g => g.name), ICONS.static, TEST_URL));
+  // 可见合并组：地区组 + 倍率池放一起选，只挂一个图标（内部自动最快）
+  groups.push(selectGroup("地区·倍率", [...regionNames, ...rateBuckets.map(g => g.name)], ICONS.proxy, TEST_URL));
   for (const app of APPS) groups.push(selectGroup(app.name, appMembers, app.icon, app.test));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
 
