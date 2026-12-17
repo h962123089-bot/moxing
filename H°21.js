@@ -1,4 +1,5 @@
 // H°21 — Concord 订阅覆写脚本（原创实现，2026-12-17 重写）
+// 适配 FlClash 0.9.7：节点字段类型归一化（字符串型 port/udp/tls 等转回数字/布尔），顶层只保留脚本生成的键，避免新版逐个报告类型错误。
 // 设计：手动选择优先。主代理选地区，应用组默认跟随主代理，地区内部自动选最快节点。
 // 国内流量默认直连；订阅有国内节点时，可在「国内流量」组切到国内节点（免流用户用）。
 // 分组：可见「地区·倍率」合并组，组内是国家×倍率组合池（如 香港·低倍率/香港·高倍率），内部自动选最快。
@@ -290,6 +291,30 @@ function selectGroup(name, members, icon, test) {
   return g;
 }
 
+
+// 节点字段类型归一化：有些订阅把 port/udp/tls 写成字符串，0.9.7 起会逐个报告类型错误
+const NODE_BOOL_FIELDS = ["udp", "tls", "skip-cert-verify", "tfo", "mptcp",
+  "udp-over-tcp", "fast-open", "reuse", "insecure"];
+const NODE_NUM_FIELDS = ["alterId", "routing-mark", "heartbeat-interval"];
+function normalizeNode(node) {
+  node.port = Number(node.port);
+  if (node.server != null) node.server = String(node.server).trim();
+  if (node.type != null) node.type = String(node.type).trim();
+  for (const f of NODE_BOOL_FIELDS) {
+    if (typeof node[f] === "string") {
+      const v = node[f].trim().toLowerCase();
+      if (v === "true") node[f] = true;
+      else if (v === "false") node[f] = false;
+    }
+  }
+  for (const f of NODE_NUM_FIELDS) {
+    if (typeof node[f] === "string" && node[f].trim() !== "" && Number.isFinite(Number(node[f]))) {
+      node[f] = Number(node[f]);
+    }
+  }
+  return node;
+}
+
 function main(params) {
   if (!params || !Array.isArray(params.proxies) || params.proxies.length === 0) {
     throw new Error("H°21: 订阅里没有可用节点（需要平铺 proxies 格式）");
@@ -307,7 +332,7 @@ function main(params) {
       String(raw.server).toLowerCase(), Number(raw.port)].join("|");
     if (seenExact.has(exactKey)) continue;
     seenExact.add(exactKey);
-    const node = Object.assign({}, raw);
+    const node = normalizeNode(Object.assign({}, raw));
     for (const f of dropFields) delete node[f];
     let name = String(node.name).trim();
     const count = (seen.get(name) || 0) + 1;
@@ -418,7 +443,8 @@ function main(params) {
     "MATCH,兜底"
   );
 
-  const out = Object.assign({}, params, {
+  // 顶层只保留脚本生成的键：订阅自带未知/类型错误字段不再透传（0.9.7 会逐个报告）
+  const out = {
     mode: "rule",
     "log-level": "info",
     ipv6: true,
@@ -475,16 +501,7 @@ function main(params) {
         QUIC: { ports: [443, 8443] }
       }
     }
-  });
-  // 客户端自行管理的字段不写进配置，避免冲突
-  for (const f of ["tun", "external-ui", "external-ui-url", "external-controller",
-                   "external-controller-cors", "external-controller-tls", "external-controller-unix",
-                   "external-controller-pipe", "secret", "mixed-port", "port", "socks-port",
-                   "redir-port", "tproxy-port", "allow-lan", "bind-address", "authentication",
-                   "skip-auth-prefixes", "listeners", "inbounds", "tunnels", "iptables",
-                   "routing-mark", "hosts", "ntp", "experimental", "sub-rules",
-                   "geodata-mode", "geo-auto-update", "geo-update-interval", "geox-url",
-                   "proxy-providers"]) delete out[f];
+  };
   return out;
 }
 
