@@ -26,7 +26,7 @@ const TEST_URL = "https://www.gstatic.com/generate_204";
 // 地区识别表：[显示名, 匹配词...]，按顺序命中第一个
 const REGIONS = [
   ["🇭🇰 香港", "香港", "Hong Kong", "HongKong", "HK", "HKG"],
-  ["🇹🇼 台湾", "台湾", "台灣", "Taiwan", "TW", "TPE"],
+  ["🇹🇼 台湾", "台湾", "台灣", "Taiwan", "TW", "TPE", "Taipei", "台北", "臺北", "高雄", "Kaohsiung"],
   // 国内排在香港/台湾之后，避免「中国香港」「中国台湾」被误判为国内节点
   ["🇨🇳 中国大陆", "中国大陆", "国内", "回国", "大陆", "China Mainland", "Mainland China", "China", "CN",
    // 省/自治区（CN-云南、湖北BGP、内蒙01 这类只写省份的也要认）
@@ -42,28 +42,75 @@ const REGIONS = [
    "昆明", "Kunming", "大连", "Dalian", "宁波", "Ningbo", "合肥", "Hefei", "福州", "Fuzhou",
    "哈尔滨", "Harbin", "济南", "Jinan", "沈阳", "Shenyang", "长春", "Changchun", "石家庄", "太原",
    "南昌", "贵阳", "南宁", "兰州", "海口", "乌鲁木齐", "呼和浩特", "银川", "西宁", "拉萨"],
-  ["🇯🇵 日本", "日本", "Japan", "JP", "Tokyo", "东京", "東京", "Osaka", "大阪"],
-  ["🇰🇷 韩国", "韩国", "韓國", "Korea", "KR", "Seoul", "首尔"],
+  ["🇯🇵 日本", "日本", "Japan", "JP", "Tokyo", "东京", "東京", "Osaka", "大阪", "Nagoya", "名古屋", "Fukuoka", "福冈", "Yokohama", "横滨"],
+  ["🇰🇷 韩国", "韩国", "韓國", "Korea", "KR", "Seoul", "首尔", "Busan", "釜山", "Incheon", "仁川"],
   ["🇸🇬 新加坡", "新加坡", "Singapore", "SG", "狮城"],
-  ["🇺🇸 美国", "美国", "美國", "United States", "USA", "US", "America", "Los Angeles", "洛杉矶", "San Jose", "Seattle", "西雅图", "New York", "纽约", "Chicago", "Dallas", "达拉斯"],
-  ["🇬🇧 英国", "英国", "英國", "United Kingdom", "UK", "GB", "London", "伦敦"],
-  ["🇩🇪 德国", "德国", "德國", "Germany", "DE", "Frankfurt", "法兰克福"],
+  ["🇺🇸 美国", "美国", "美國", "United States", "USA", "US", "America", "Los Angeles", "洛杉矶", "San Jose", "圣何塞", "Seattle", "西雅图", "New York", "纽约", "Chicago", "芝加哥", "Dallas", "达拉斯", "California", "加利福尼亚", "San Francisco", "旧金山", "SFO", "LAX", "Phoenix", "凤凰城", "Denver", "丹佛", "Atlanta", "亚特兰大", "Houston", "休斯顿", "Miami", "迈阿密", "Portland", "波特兰", "Las Vegas", "拉斯维加斯", "Ashburn", "Virginia", "弗吉尼亚", "Oregon", "俄勒冈", "Indiana", "Texas", "德克萨斯", "Boston", "波士顿", "Washington", "华盛顿", "Silicon Valley", "硅谷"],
+  ["🇬🇧 英国", "英国", "英國", "United Kingdom", "UK", "GB", "London", "伦敦", "Manchester", "曼彻斯特", "Edinburgh", "爱丁堡"],
+  ["🇩🇪 德国", "德国", "德國", "Germany", "DE", "Frankfurt", "法兰克福", "Munich", "慕尼黑", "Berlin", "柏林", "Hamburg", "汉堡"],
   ["🇫🇷 法国", "法国", "法國", "France", "FR", "Paris", "巴黎"],
   ["🇳🇱 荷兰", "荷兰", "荷蘭", "Netherlands", "NL", "Amsterdam", "阿姆斯特丹"],
-  ["🇨🇦 加拿大", "加拿大", "Canada", "CA", "Toronto", "多伦多", "Vancouver", "温哥华"],
-  ["🇦🇺 澳大利亚", "澳大利亚", "澳洲", "Australia", "AU", "Sydney", "悉尼"],
-  ["🇮🇳 印度", "印度", "India", "IN", "Mumbai", "孟买"],
+  ["🇨🇦 加拿大", "加拿大", "Canada", "CA", "Toronto", "多伦多", "Vancouver", "温哥华", "Montreal", "蒙特利尔", "Calgary", "卡尔加里"],
+  ["🇦🇺 澳大利亚", "澳大利亚", "澳洲", "Australia", "AU", "Sydney", "悉尼", "Melbourne", "墨尔本", "Brisbane", "布里斯班", "Perth", "珀斯", "Adelaide", "阿德莱德"],
+  ["🇮🇳 印度", "印度", "India", "IN", "Mumbai", "孟买", "Delhi", "德里", "Bangalore", "班加罗尔", "Chennai", "金奈", "Hyderabad", "海得拉巴"],
   ["🇹🇭 泰国", "泰国", "泰國", "Thailand", "TH", "Bangkok", "曼谷"],
-  ["🇻🇳 越南", "越南", "Vietnam", "VN"],
-  ["🇲🇾 马来西亚", "马来西亚", "馬來西亞", "Malaysia", "MY", "Kuala Lumpur", "吉隆坡"],
-  ["🇮🇩 印度尼西亚", "印度尼西亚", "印尼", "Indonesia", "ID", "Jakarta", "雅加达"],
-  ["🇵🇭 菲律宾", "菲律宾", "菲律賓", "Philippines", "PH", "Manila", "马尼拉"],
+  ["🇻🇳 越南", "越南", "Vietnam", "VN", "Hanoi", "河内", "Ho Chi Minh", "胡志明"],
+  ["🇲🇾 马来西亚", "马来西亚", "馬來西亞", "Malaysia", "MY", "Kuala Lumpur", "吉隆坡", "Penang", "槟城", "Johor", "新山"],
+  ["🇮🇩 印度尼西亚", "印度尼西亚", "印尼", "Indonesia", "ID", "Jakarta", "雅加达", "Surabaya", "泗水", "Batam", "巴淡"],
+  ["🇵🇭 菲律宾", "菲律宾", "菲律賓", "Philippines", "PH", "Manila", "马尼拉", "Cebu", "宿务"],
   ["🇹🇷 土耳其", "土耳其", "Turkey", "Türkiye", "TR", "Istanbul", "伊斯坦布尔"],
   ["🇷🇺 俄罗斯", "俄罗斯", "俄羅斯", "Russia", "RU", "Moscow", "莫斯科"],
-  ["🇧🇷 巴西", "巴西", "Brazil", "BR"],
-  ["🇦🇪 阿联酋", "阿联酋", "阿聯酋", "UAE", "Dubai", "迪拜"],
-  ["🇨🇭 瑞士", "瑞士", "Switzerland", "CH", "Zurich", "苏黎世"],
-  ["🇸🇪 瑞典", "瑞典", "Sweden", "SE", "Stockholm", "斯德哥尔摩"]
+  ["🇧🇷 巴西", "巴西", "Brazil", "BR", "Sao Paulo", "圣保罗", "Rio de Janeiro", "里约"],
+  ["🇦🇪 阿联酋", "阿联酋", "阿聯酋", "UAE", "Dubai", "迪拜", "Abu Dhabi", "阿布扎比"],
+  ["🇨🇭 瑞士", "瑞士", "Switzerland", "CH", "Zurich", "苏黎世", "Geneva", "日内瓦"],
+  ["🇸🇪 瑞典", "瑞典", "Sweden", "SE", "Stockholm", "斯德哥尔摩", "Gothenburg", "哥德堡"],
+  ["🇪🇸 西班牙", "西班牙", "Spain", "ES", "Madrid", "马德里", "Barcelona", "巴塞罗那"],
+  ["🇮🇹 意大利", "意大利", "Italy", "IT", "Milan", "米兰", "Rome", "罗马"],
+  ["🇵🇱 波兰", "波兰", "Poland", "PL", "Warsaw", "华沙"],
+  ["🇫🇮 芬兰", "芬兰", "Finland", "FI", "Helsinki", "赫尔辛基"],
+  ["🇳🇴 挪威", "挪威", "Norway", "Oslo", "奥斯陆"],
+  ["🇩🇰 丹麦", "丹麦", "Denmark", "DK", "Copenhagen", "哥本哈根"],
+  ["🇮🇪 爱尔兰", "爱尔兰", "Ireland", "IE", "Dublin", "都柏林"],
+  ["🇧🇪 比利时", "比利时", "Belgium", "BE", "Brussels", "布鲁塞尔"],
+  ["🇦🇹 奥地利", "奥地利", "Austria", "AT", "Vienna", "维也纳"],
+  ["🇨🇿 捷克", "捷克", "Czech", "CZ", "Prague", "布拉格"],
+  ["🇵🇹 葡萄牙", "葡萄牙", "Portugal", "PT", "Lisbon", "里斯本"],
+  ["🇬🇷 希腊", "希腊", "Greece", "GR", "Athens", "雅典"],
+  ["🇺🇦 乌克兰", "乌克兰", "Ukraine", "UA", "Kyiv", "Kiev", "基辅"],
+  ["🇮🇱 以色列", "以色列", "Israel", "IL", "Tel Aviv", "特拉维夫"],
+  ["🇿🇦 南非", "南非", "South Africa", "ZA", "Johannesburg", "约翰内斯堡"],
+  ["🇲🇽 墨西哥", "墨西哥", "Mexico", "MX", "Mexico City", "墨西哥城"],
+  ["🇦🇷 阿根廷", "阿根廷", "Argentina", "AR", "Buenos Aires", "布宜诺斯艾利斯"],
+  ["🇨🇱 智利", "智利", "Chile", "CL", "Santiago", "圣地亚哥"],
+  ["🇵🇪 秘鲁", "秘鲁", "Peru", "PE", "Lima", "利马"],
+  ["🇨🇴 哥伦比亚", "哥伦比亚", "Colombia", "CO", "Bogota", "波哥大"],
+  ["🇳🇿 新西兰", "新西兰", "New Zealand", "NZ", "Auckland", "奥克兰"],
+  ["🇵🇰 巴基斯坦", "巴基斯坦", "Pakistan", "PK", "Karachi", "卡拉奇", "Lahore", "拉合尔"],
+  ["🇧🇩 孟加拉", "孟加拉", "Bangladesh", "BD", "Dhaka", "达卡"],
+  ["🇳🇵 尼泊尔", "尼泊尔", "Nepal", "NP", "Kathmandu", "加德满都"],
+  ["🇱🇰 斯里兰卡", "斯里兰卡", "Sri Lanka", "LK", "Colombo", "科伦坡"],
+  ["🇰🇭 柬埔寨", "柬埔寨", "Cambodia", "KH", "Phnom Penh", "金边"],
+  ["🇲🇲 缅甸", "缅甸", "Myanmar", "MM", "Yangon", "仰光"],
+  ["🇲🇳 蒙古", "蒙古国", "Mongolia", "MN", "Ulaanbaatar", "乌兰巴托"],
+  ["🇰🇿 哈萨克斯坦", "哈萨克斯坦", "Kazakhstan", "KZ", "Almaty", "阿拉木图"],
+  ["🇺🇿 乌兹别克斯坦", "乌兹别克斯坦", "Uzbekistan", "UZ", "Tashkent", "塔什干"],
+  ["🇪🇬 埃及", "埃及", "Egypt", "EG", "Cairo", "开罗"],
+  ["🇳🇬 尼日利亚", "尼日利亚", "Nigeria", "NG", "Lagos", "拉各斯"],
+  ["🇰🇪 肯尼亚", "肯尼亚", "Kenya", "KE", "Nairobi", "内罗毕"],
+  ["🇲🇦 摩洛哥", "摩洛哥", "Morocco", "MA", "Casablanca", "卡萨布兰卡"],
+  ["🇮🇸 冰岛", "冰岛", "Iceland", "Reykjavik", "雷克雅未克"],
+  ["🇱🇺 卢森堡", "卢森堡", "Luxembourg", "LU"],
+  ["🇲🇹 马耳他", "马耳他", "Malta", "MT"],
+  ["🇨🇾 塞浦路斯", "塞浦路斯", "Cyprus", "CY", "Nicosia", "尼科西亚"],
+  ["🇪🇪 爱沙尼亚", "爱沙尼亚", "Estonia", "EE", "Tallinn", "塔林"],
+  ["🇱🇻 拉脱维亚", "拉脱维亚", "Latvia", "LV", "Riga", "里加"],
+  ["🇱🇹 立陶宛", "立陶宛", "Lithuania", "LT", "Vilnius", "维尔纽斯"],
+  ["🇸🇰 斯洛伐克", "斯洛伐克", "Slovakia", "SK", "Bratislava", "布拉迪斯拉发"],
+  ["🇭🇷 克罗地亚", "克罗地亚", "Croatia", "HR", "Zagreb", "萨格勒布"],
+  ["🇷🇸 塞尔维亚", "塞尔维亚", "Serbia", "RS", "Belgrade", "贝尔格莱德"],
+  ["🇧🇬 保加利亚", "保加利亚", "Bulgaria", "BG", "Sofia", "索非亚"],
+  ["🇷🇴 罗马尼亚", "罗马尼亚", "Romania", "RO", "Bucharest", "布加勒斯特"],
+  ["🇭🇺 匈牙利", "匈牙利", "Hungary", "HU", "Budapest", "布达佩斯"]
 ];
 const OTHER_REGION = "🌍 其他地区";
 const CN_REGION = "🇨🇳 中国大陆";
@@ -79,7 +126,7 @@ const JUNK_PATTERNS = [
   /\b(remaining|used|total)\s+(traffic|data|bandwidth)\b/i,
   /\b(traffic|data)\s+(remaining|used|left)\b/i,
   // 到期/过期/失效
-  /(到期|过期|過期)(时间|時間|日期|日)?\s*[:：]\s*\d/, /(套餐|订阅|訂閱|账号|帳號)(到期|过期|過期)/,
+  /(到期|过期|過期)(时间|時間|日期|日)?\s*[:：]?\s*20\d\d/, /(到期|过期|過期)(时间|時間|日期|日)?\s*[:：]\s*\d/, /(套餐|订阅|訂閱|账号|帳號)(到期|过期|過期)/,
   /(已|已经|已經)(到期|过期|過期|失效|下线|下線)/, /有效期(至|到|截止)/,
   /\b(expir(e|es|ed|y|ation)|valid\s+until)\b\s*[:：]?\s*\d/i,
   // 官网/网址/防失联/订阅链接
@@ -94,6 +141,8 @@ const JUNK_PATTERNS = [
   // 社群引流：tg群/QQ群/微信群/交流群/官方频道（「香港群岛」这类地名不受影响，群后不能跟岛）
   /(tg|telegram|电报|電報|qq|微信|vx|v信|官方|交流|用户|用戶|粉丝|粉絲)\s*(群(?!岛|島)|频道|頻道|channel)/i,
   /(群聊|加群|进群|進群|入群)/,
+  /(tg|telegram|电报|電報|频道|頻道|群组|群組)\s*[:：]?\s*@[\w]{3,}/i, /^\s*@[\w]{3,}\s*$/,
+  /^\s*流量\s*[:：]/, /^\s*[【\[][^】\]]*(节点|節點|专线|專線|线路|線路|地区|地區)[】\]]\s*$/,
   // 分隔行/分区标题：-----VIP CN-国内免流区-----、===香港节点===、***专线区***
   /^\s*[-=_~*#+]{2,}.*[-=_~*#+]{2,}\s*$/,
   /^\s*[-=_~*]{3,}\s*\S/, /\S\s*[-=_~*]{3,}\s*$/,
@@ -126,34 +175,51 @@ const APPS = [
   { name: "AI", icon: ICONS.ai, test: "https://chatgpt.com/", domains: [
     "openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com", "anthropic.com", "claude.ai",
     "gemini.google.com", "aistudio.google.com", "generativelanguage.googleapis.com", "deepmind.google",
-    "x.ai", "grok.com", "perplexity.ai", "deepseek.com", "copilot.microsoft.com", "huggingface.co",
+    "x.ai", "grok.com", "perplexity.ai", "copilot.microsoft.com", "copilot.com", "huggingface.co",
     "poe.com", "character.ai", "midjourney.com", "runwayml.com", "elevenlabs.io", "cursor.com",
-    "cursor.sh", "moonshot.cn", "kimi.com", "meta.ai", "mistral.ai", "cohere.com", "together.ai"
+    "cursor.sh", "meta.ai", "mistral.ai", "cohere.com", "together.ai", "openrouter.ai",
+    "groq.com", "replicate.com", "stability.ai", "suno.com", "you.com", "phind.com", "notebooklm.google.com"
   ]},
   { name: "流媒体", icon: ICONS.streaming, test: "https://www.netflix.com/", domains: [
-    "netflix.com", "nflxvideo.net", "nflximg.net", "youtube.com", "youtu.be", "googlevideo.com",
-    "ytimg.com", "tiktok.com", "tiktokcdn.com", "spotify.com", "scdn.co", "disneyplus.com",
+    "netflix.com", "nflxvideo.net", "nflximg.net", "nflxext.com", "fast.com", "youtube.com", "youtu.be",
+    "youtube-nocookie.com", "youtubei.googleapis.com", "googlevideo.com", "ytimg.com", "yt.be",
+    "tiktok.com", "tiktokcdn.com", "tiktokv.com", "musical.ly", "byteoversea.com", "spotify.com",
+    "scdn.co", "spotifycdn.com", "disneyplus.com", "bamgrid.com",
     "dssott.com", "max.com", "hbomax.com", "primevideo.com", "aiv-cdn.net", "tv.apple.com",
     "twitch.tv", "ttvnw.net", "hulu.com", "paramountplus.com", "peacocktv.com", "crunchyroll.com",
-    "soundcloud.com", "vimeo.com", "dailymotion.com", "bilibili.tv"
+    "soundcloud.com", "vimeo.com", "dailymotion.com", "bilibili.tv", "music.apple.com",
+    "discoveryplus.com", "pluto.tv", "tubitv.com", "viki.com", "iq.com", "wetv.vip", "viu.com", "funimation.com"
   ]},
   { name: "游戏", icon: ICONS.gaming, test: "https://store.steampowered.com/", domains: [
-    "steampowered.com", "steamcommunity.com", "steamstatic.com", "epicgames.com", "ea.com",
+    "steampowered.com", "steamcommunity.com", "steamstatic.com", "steamcontent.com", "epicgames.com",
+    "epicgames.dev", "unrealengine.com", "ea.com", "origin.com",
     "ubisoft.com", "battle.net", "blizzard.com", "xbox.com", "xboxlive.com", "playstation.com",
     "playstation.net", "nintendo.com", "nintendo.net", "gog.com", "riotgames.com", "leagueoflegends.com",
-    "roblox.com", "minecraft.net", "mojang.com", "rockstargames.com", "hoyoverse.com", "mihoyo.com"
+    "roblox.com", "rbxcdn.com", "minecraft.net", "minecraftservices.com", "mojang.com",
+    "rockstargames.com", "hoyoverse.com", "riotcdn.net", "valorant.com", "activision.com",
+    "callofduty.com", "supercell.com", "nianticlabs.com", "pokemon.com", "garena.com", "sega.com",
+    "square-enix.com", "capcom.com", "bandainamcoent.com", "nintendo.co.jp"
   ]},
   { name: "社交", icon: ICONS.social, test: "https://api.telegram.org/", domains: [
     "telegram.org", "t.me", "telegram.me", "telesco.pe", "x.com", "twitter.com", "twimg.com", "discord.com",
-    "discord.gg", "discord.media", "discordapp.com", "instagram.com", "cdninstagram.com",
-    "facebook.com", "fbcdn.net", "whatsapp.com", "whatsapp.net", "reddit.com", "redd.it",
-    "snapchat.com", "pinterest.com", "threads.net", "linkedin.com", "signal.org", "line.me", "medium.com", "quora.com"
+    "discord.gg", "discord.media", "discordapp.com", "discordapp.net", "discordcdn.com",
+    "instagram.com", "cdninstagram.com", "facebook.com", "fbcdn.net", "fb.com", "messenger.com",
+    "meta.com", "whatsapp.com", "whatsapp.net", "wa.me", "reddit.com", "redd.it", "redditmedia.com",
+    "redditstatic.com", "snapchat.com", "snap.com", "sc-cdn.net", "pinterest.com", "pinimg.com",
+    "threads.net", "threads.com", "linkedin.com", "licdn.com", "lnkd.in", "signal.org",
+    "whispersystems.org", "line.me", "line-apps.com", "line-scdn.net", "medium.com", "quora.com",
+    "substack.com", "tumblr.com", "bsky.app", "bsky.social", "mastodon.social"
   ]},
   { name: "开发", icon: ICONS.dev, test: "https://api.github.com/", domains: [
-    "github.com", "githubusercontent.com", "githubassets.com", "gitlab.com", "docker.com",
-    "docker.io", "npmjs.com", "npmjs.org", "pypi.org", "python.org", "kernel.org", "cloudflare.com",
-    "google.com", "googleapis.com", "gstatic.com", "stackoverflow.com", "jetbrains.com", "go.dev",
-    "golang.org", "rust-lang.org", "apache.org", "maven.org", "gradle.org", "vercel.app", "netlify.app"
+    "github.com", "githubusercontent.com", "githubassets.com", "github.io", "githubcopilot.com",
+    "gitlab.com", "docker.com", "docker.io", "dockerusercontent.com", "npmjs.com", "npmjs.org",
+    "yarnpkg.com", "pypi.org", "python.org", "kernel.org", "cloudflare.com", "workers.dev", "pages.dev",
+    "google.com", "googleapis.com", "gstatic.com", "google.dev", "android.com", "stackoverflow.com",
+    "jetbrains.com", "go.dev", "golang.org", "rust-lang.org", "apache.org", "maven.org", "gradle.org",
+    "vercel.app", "vercel.com", "netlify.app", "netlify.com", "render.com", "railway.app",
+    "supabase.co", "supabase.com", "visualstudio.com", "vscode.dev", "jsdelivr.net", "unpkg.com",
+    "readthedocs.io", "gitbook.io", "hashicorp.com", "terraform.io", "kubernetes.io", "nodejs.org",
+    "deno.land", "bun.sh", "brew.sh", "archlinux.org", "debian.org", "ubuntu.com", "mozilla.org"
   ]}
 ];
 
@@ -190,7 +256,7 @@ function regionOf(name) {
       if (/^[A-Z]{2,3}$/.test(w)) {
         // 地区代码要求独立出现，避免误伤普通单词；CN 后面不能跟数字，避免把 CN2 线路误判为国内
         const tail = w === "CN" ? "([^A-Za-z0-9]|$)" : "([^A-Za-z]|$)";
-        if (new RegExp(`(^|[^A-Za-z])${w}${tail}`).test(name)) return label;
+        if (new RegExp(`(^|[^A-Za-z])${w}${tail}`, "i").test(name)) return label;
       } else if (name.toLowerCase().includes(w.toLowerCase())) {
         return label;
       }
@@ -203,8 +269,8 @@ function regionOf(name) {
 // 倍率解析：0.5x / 1x / 2倍 / 倍率2 / x2；没标注按 1 倍
 function multiplierOf(name) {
   let m = name.match(/倍率\s*[:：]?\s*(\d+(?:\.\d+)?)/);
-  if (!m) m = name.match(/(?:^|[\s|\-_/[(（])[x×]\s*(\d+(?:\.\d+)?)(?![\d.])/i);
-  if (!m) m = name.match(/(\d+(?:\.\d+)?)\s*(?:x|倍)(?![a-z])/i);
+  if (!m) m = name.match(/(?:^|[\s|\-_/[(（·])[x×](\d+(?:\.\d+)?)(?![\d.])/i);
+  if (!m) m = name.match(/(?:^|[\s|\-_/[(（·\u4e00-\u9fff])(\d+(?:\.\d+)?)\s*(?:x|倍)(?![a-z])/i);
   const v = m ? parseFloat(m[1]) : 1;
   return Number.isFinite(v) && v > 0 ? v : 1;
 }
@@ -306,7 +372,7 @@ function main(params) {
   }
 
   const mainMembers = [...regionNames, "地区·倍率", premium.name, residential.name];
-  const appMembers = ["主代理", ...regionNames];
+  const appMembers = ["主代理", ...regionNames, "地区·倍率", premium.name, residential.name];
 
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
   groups.push(selectGroup("静态", nodes.map(n => n.name), ICONS.static, TEST_URL));
@@ -320,15 +386,30 @@ function main(params) {
   const rules = [
     "RULE-SET,private-site,DIRECT",
     "RULE-SET,private-ip,DIRECT,no-resolve",
+    // 系统服务直连：苹果推送/门户检测走代理会延迟或误判无网，NTP 走 UDP 代理常失败
+    "DOMAIN-SUFFIX,push.apple.com,DIRECT",
+    "DOMAIN,captive.apple.com,DIRECT",
+    "DOMAIN-SUFFIX,msftconnecttest.com,DIRECT",
+    "DOMAIN-SUFFIX,msftncsi.com,DIRECT",
+    "DST-PORT,123,DIRECT",
     "RULE-SET,ads,REJECT"
   ];
   for (const app of APPS) {
     for (const d of app.domains) rules.push(`DOMAIN-SUFFIX,${d},${app.name}`);
   }
   rules.push(
+    // 域名规则集补漏（应用域名表之外的同类服务），!cn 集不含国内服务
+    "RULE-SET,ai-site,AI",
+    "RULE-SET,social-site,社交",
+    "RULE-SET,youtube-site,流媒体",
     "RULE-SET,telegram-site,社交",
-    "RULE-SET,telegram-ip,社交,no-resolve",
     "RULE-SET,netflix-site,流媒体",
+    // 直连 IP 流量（表情包/媒体/通话不走域名）：按 IP 段归组，不掉兜底
+    "RULE-SET,telegram-ip,社交,no-resolve",
+    "RULE-SET,facebook-ip,社交,no-resolve",
+    "RULE-SET,twitter-ip,社交,no-resolve",
+    "RULE-SET,netflix-ip,流媒体,no-resolve",
+    "RULE-SET,google-ip,主代理,no-resolve",
     "DOMAIN-SUFFIX,cn,国内流量",
     "RULE-SET,cn-site,国内流量",
     "RULE-SET,cn-ip,国内流量,no-resolve",
@@ -350,9 +431,16 @@ function main(params) {
       "private-site": ruleSet("geosite/private.mrs", "domain"),
       "private-ip": ruleSet("geoip/private.mrs", "ipcidr"),
       "ads": ruleSet("geosite/category-ads-all.mrs", "domain"),
+      "ai-site": ruleSet("geosite/category-ai-!cn.mrs", "domain"),
+      "social-site": ruleSet("geosite/category-social-media-!cn.mrs", "domain"),
+      "youtube-site": ruleSet("geosite/youtube.mrs", "domain"),
       "telegram-site": ruleSet("geosite/telegram.mrs", "domain"),
       "telegram-ip": ruleSet("geoip/telegram.mrs", "ipcidr"),
+      "facebook-ip": ruleSet("geoip/facebook.mrs", "ipcidr"),
+      "twitter-ip": ruleSet("geoip/twitter.mrs", "ipcidr"),
       "netflix-site": ruleSet("geosite/netflix.mrs", "domain"),
+      "netflix-ip": ruleSet("geoip/netflix.mrs", "ipcidr"),
+      "google-ip": ruleSet("geoip/google.mrs", "ipcidr"),
       "cn-site": ruleSet("geosite/cn.mrs", "domain"),
       "cn-ip": ruleSet("geoip/cn.mrs", "ipcidr"),
       "noncn-site": ruleSet("geosite/geolocation-!cn.mrs", "domain")
@@ -363,11 +451,18 @@ function main(params) {
       ipv6: true,
       "enhanced-mode": "fake-ip",
       "fake-ip-range": "198.18.0.1/16",
-      "fake-ip-filter": ["*.lan", "*.local", "+.msftconnecttest.com", "+.msftncsi.com"],
+      "fake-ip-filter": ["*.lan", "*.local", "*.home.arpa", "+.in-addr.arpa", "+.ip6.arpa",
+        "+.msftconnecttest.com", "+.msftncsi.com", "captive.apple.com", "+.ntp.org",
+        "time.apple.com", "time.windows.com", "localhost.ptlogin2.qq.com"],
       "default-nameserver": ["223.5.5.5", "119.29.29.29"],
       nameserver: ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
       "proxy-server-nameserver": ["https://dns.alidns.com/dns-query", "223.5.5.5"],
       "direct-nameserver": ["https://dns.alidns.com/dns-query"],
+      fallback: ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
+      "fallback-filter": { geoip: true, "geoip-code": "CN" },
+      "nameserver-policy": {
+        "+.cn": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"]
+      }
     },
     sniffer: {
       enable: true,
@@ -382,8 +477,13 @@ function main(params) {
   });
   // 客户端自行管理的字段不写进配置，避免冲突
   for (const f of ["tun", "external-ui", "external-ui-url", "external-controller",
-                   "mixed-port", "port", "socks-port", "redir-port", "tproxy-port",
-                   "allow-lan", "proxy-providers"]) delete out[f];
+                   "external-controller-cors", "external-controller-tls", "external-controller-unix",
+                   "external-controller-pipe", "secret", "mixed-port", "port", "socks-port",
+                   "redir-port", "tproxy-port", "allow-lan", "bind-address", "authentication",
+                   "skip-auth-prefixes", "listeners", "inbounds", "tunnels", "iptables",
+                   "routing-mark", "hosts", "ntp", "experimental", "sub-rules",
+                   "geodata-mode", "geo-auto-update", "geo-update-interval", "geox-url",
+                   "proxy-providers"]) delete out[f];
   return out;
 }
 
