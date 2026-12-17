@@ -372,7 +372,7 @@ function main(params) {
     }
   }
 
-  const mainMembers = [...regionNames, "地区·倍率"];
+  const mainMembers = [...regionNames, "地区·倍率", premium.name, residential.name];
   const appMembers = ["主代理", ...regionNames, "地区·倍率", premium.name, residential.name];
 
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
