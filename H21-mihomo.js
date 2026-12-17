@@ -17,7 +17,8 @@ const ICONS = {
   gaming: ICON_BASE + "/gaming.svg",
   social: ICON_BASE + "/social.svg",
   dev: ICON_BASE + "/dev.svg",
-  final: ICON_BASE + "/final.svg"
+  final: ICON_BASE + "/final.svg",
+  regionRate: ICON_BASE + "/region-rate.svg"
 };
 
 const TEST_URL = "https://www.gstatic.com/generate_204";
@@ -311,7 +312,7 @@ function main(params) {
   groups.push(selectGroup("静态", nodes.map(n => n.name), ICONS.static, TEST_URL));
   groups.push(selectGroup("国内流量", domesticMembers, ICONS.cn, "https://www.baidu.com/"));
   // 可见合并组：只放国家×倍率组合池，只挂一个图标（内部自动最快）
-  groups.push(selectGroup("地区·倍率", comboNames, ICONS.proxy, TEST_URL));
+  groups.push(selectGroup("地区·倍率", comboNames, ICONS.regionRate, TEST_URL));
   for (const app of APPS) groups.push(selectGroup(app.name, appMembers, app.icon, app.test));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
 
