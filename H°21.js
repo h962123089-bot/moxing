@@ -17,7 +17,8 @@ const ICONS = {
   social: ICON_BASE + "/social.svg",
   dev: ICON_BASE + "/dev.svg",
   final: ICON_BASE + "/final.svg",
-  regionRate: ICON_BASE + "/region-rate.svg"
+  regionRate: ICON_BASE + "/region-rate.svg",
+  home: ICON_BASE + "/home.svg"
 };
 
 const TEST_URL = "https://www.gstatic.com/generate_204";
@@ -336,7 +337,11 @@ function main(params) {
       : smartGroup(`${label}（无）`, ["REJECT"]);
   };
   const premium = pool("高倍率节点", n => multiplierOf(n) > 1 || /高倍/.test(n));
-  const residential = pool("家宽节点", n => /家宽|住宅|家庭宽带|residential|\bISP\b/i.test(n));
+  const residentialNodes = nodes
+    .filter(n => /家宽|住宅|家庭宽带|residential|\bISP\b/i.test(n.name))
+    .map(n => n.name);
+  const residential = pool("家宽自动", n => /家宽|住宅|家庭宽带|residential|\bISP\b/i.test(n));
+  const residentialGroupName = residentialNodes.length ? "家宽节点" : "家宽节点（无）";
 
   const groups = [];
   // 地区组（隐藏，内部自动选最快）
@@ -372,14 +377,17 @@ function main(params) {
     }
   }
 
-  const mainMembers = [...regionNames, "地区·倍率", premium.name, residential.name];
-  const appMembers = ["主代理", ...regionNames, "地区·倍率", premium.name, residential.name];
+  const mainMembers = [...regionNames, "地区·倍率"];
+  const appMembers = ["主代理", ...regionNames, "地区·倍率", premium.name, residentialGroupName];
 
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
   groups.push(selectGroup("静态", nodes.map(n => n.name), ICONS.static, TEST_URL));
   groups.push(selectGroup("国内流量", domesticMembers, ICONS.cn, "https://www.baidu.com/"));
   // 可见合并组：只放国家×倍率组合池，只挂一个图标（内部自动最快）
   groups.push(selectGroup("地区·倍率", comboNames, ICONS.regionRate, TEST_URL));
+  // 家宽单独可见组：第一项自动选最快，也可手动选具体家宽节点；无家宽时明确标（无）
+  groups.push(selectGroup(residentialGroupName,
+    [residential.name, ...residentialNodes], ICONS.home, TEST_URL));
   for (const app of APPS) groups.push(selectGroup(app.name, appMembers, app.icon, app.test));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
 
