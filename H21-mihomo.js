@@ -223,14 +223,15 @@ const APPS = [
   ]}
 ];
 
-// 规则集（公开规则数据，.mrs 二进制格式，3 天更新一次）
+// 规则集（公开规则数据，.mrs 二进制格式，3 天更新一次，经主代理下载）
 const RULE_BASE = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo";
 function ruleSet(path, behavior) {
   return {
     type: "http", behavior, format: "mrs",
     url: `${RULE_BASE}/${path}`,
     path: `./ruleset/${path.replace("/", "-")}`,
-    interval: 259200
+    interval: 259200,
+    proxy: "主代理"
   };
 }
 
