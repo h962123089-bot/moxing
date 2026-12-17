@@ -1,5 +1,6 @@
 // H°21 — Concord 订阅覆写脚本（原创实现，2026-12-17 重写）
 // 设计：手动选择优先。主代理选地区，应用组默认跟随主代理，地区内部自动选最快节点。
+// 国内流量默认直连；订阅有国内节点时，可在「国内流量」组切到国内节点（免流用户用）。
 // 用法：在支持 JS 覆写的客户端中填入本脚本链接，刷新订阅即可。
 
 // 组图标：外部 SVG 链接（完整图案 + 安全边距，深浅界面都清晰）
@@ -7,6 +8,7 @@ const ICON_BASE = "https://raw.githubusercontent.com/h962123089-bot/moxing/main/
 const ICONS = {
   proxy: ICON_BASE + "/proxy.svg",
   static: ICON_BASE + "/static.svg",
+  cn: ICON_BASE + "/cn.svg",
   ai: ICON_BASE + "/ai.svg",
   streaming: ICON_BASE + "/streaming.svg",
   gaming: ICON_BASE + "/gaming.svg",
@@ -21,6 +23,14 @@ const TEST_URL = "https://www.gstatic.com/generate_204";
 const REGIONS = [
   ["🇭🇰 香港", "香港", "Hong Kong", "HongKong", "HK", "HKG"],
   ["🇹🇼 台湾", "台湾", "台灣", "Taiwan", "TW", "TPE"],
+  // 国内排在香港/台湾之后，避免「中国香港」「中国台湾」被误判为国内节点
+  ["🇨🇳 中国大陆", "中国大陆", "国内", "回国", "大陆", "China Mainland", "Mainland China", "China", "CN",
+   "北京", "Beijing", "上海", "Shanghai", "广州", "Guangzhou", "深圳", "Shenzhen", "成都", "Chengdu",
+   "杭州", "Hangzhou", "南京", "Nanjing", "武汉", "Wuhan", "西安", "重庆", "Chongqing", "天津", "Tianjin",
+   "苏州", "Suzhou", "长沙", "Changsha", "郑州", "Zhengzhou", "青岛", "Qingdao", "厦门", "Xiamen",
+   "昆明", "Kunming", "大连", "Dalian", "宁波", "Ningbo", "合肥", "Hefei", "福州", "Fuzhou",
+   "哈尔滨", "Harbin", "济南", "Jinan", "沈阳", "Shenyang", "长春", "Changchun", "石家庄", "太原",
+   "南昌", "贵阳", "南宁", "兰州", "海口", "乌鲁木齐", "呼和浩特", "银川", "西宁", "拉萨"],
   ["🇯🇵 日本", "日本", "Japan", "JP", "Tokyo", "东京", "東京", "Osaka", "大阪"],
   ["🇰🇷 韩国", "韩国", "韓國", "Korea", "KR", "Seoul", "首尔"],
   ["🇸🇬 新加坡", "新加坡", "Singapore", "SG", "狮城"],
@@ -45,6 +55,7 @@ const REGIONS = [
   ["🇸🇪 瑞典", "瑞典", "Sweden", "SE", "Stockholm", "斯德哥尔摩"]
 ];
 const OTHER_REGION = "🌍 其他地区";
+const CN_REGION = "🇨🇳 中国大陆";
 
 // 订阅信息行（流量/到期/官网等），不是真节点
 const INFO_WORDS = ["剩余", "流量", "到期", "过期", "套餐", "官网", "网址", "订阅", "重置", "更新", "公告", "通知", "客服", "已用", "总计", "expire", "traffic", "remaining", "official"];
@@ -105,8 +116,9 @@ function regionOf(name) {
   for (const [label, ...words] of REGIONS) {
     for (const w of words) {
       if (/^[A-Z]{2,3}$/.test(w)) {
-        // 地区代码要求独立出现，避免误伤普通单词
-        if (new RegExp(`(^|[^A-Za-z])${w}([^A-Za-z]|$)`).test(name)) return label;
+        // 地区代码要求独立出现，避免误伤普通单词；CN 后面不能跟数字，避免把 CN2 线路误判为国内
+        const tail = w === "CN" ? "([^A-Za-z0-9]|$)" : "([^A-Za-z]|$)";
+        if (new RegExp(`(^|[^A-Za-z])${w}${tail}`).test(name)) return label;
       } else if (name.toLowerCase().includes(w.toLowerCase())) {
         return label;
       }
@@ -177,15 +189,27 @@ function main(params) {
   for (const r of regionNames) groups.push(smartGroup(r, byRegion.get(r)));
   groups.push(premium, residential);
 
+  // 国内节点池：没有就明确标（无），不拿别的组冒充
+  const cnNodes = byRegion.get(CN_REGION) || [];
+  let cnPoolName = CN_REGION;
+  if (cnNodes.length === 0) {
+    cnPoolName = `${CN_REGION}（无）`;
+    groups.push(smartGroup(cnPoolName, ["REJECT"]));
+  }
+  // 国内流量：默认直连（第一项），免流用户可切到国内地区组或某个具体国内节点
+  const domesticMembers = ["DIRECT", cnPoolName,
+    ...cnNodes.filter(n => n !== CN_REGION && n !== "DIRECT")];
+
   const mainMembers = [...regionNames, premium.name, residential.name];
   const appMembers = ["主代理", ...regionNames];
 
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
   groups.push(selectGroup("静态", nodes.map(n => n.name), ICONS.static, TEST_URL));
+  groups.push(selectGroup("国内流量", domesticMembers, ICONS.cn, "https://www.baidu.com/"));
   for (const app of APPS) groups.push(selectGroup(app.name, appMembers, app.icon, app.test));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
 
-  // 规则：局域网直连 → 广告拦截 → 应用分流 → 国内直连 → 其余走兜底
+  // 规则：局域网直连 → 广告拦截 → 应用分流 → 国内走「国内流量」组（默认直连）→ 其余走兜底
   const rules = [
     "RULE-SET,private-site,DIRECT",
     "RULE-SET,private-ip,DIRECT,no-resolve",
@@ -197,9 +221,9 @@ function main(params) {
   rules.push(
     "RULE-SET,telegram-site,社交",
     "RULE-SET,netflix-site,流媒体",
-    "DOMAIN-SUFFIX,cn,DIRECT",
-    "RULE-SET,cn-site,DIRECT",
-    "RULE-SET,cn-ip,DIRECT,no-resolve",
+    "DOMAIN-SUFFIX,cn,国内流量",
+    "RULE-SET,cn-site,国内流量",
+    "RULE-SET,cn-ip,国内流量,no-resolve",
     "RULE-SET,noncn-site,主代理",
     "MATCH,兜底"
   );
