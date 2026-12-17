@@ -144,7 +144,7 @@ const APPS = [
     "roblox.com", "minecraft.net", "mojang.com", "rockstargames.com", "hoyoverse.com", "mihoyo.com"
   ]},
   { name: "社交", icon: ICONS.social, test: "https://api.telegram.org/", domains: [
-    "telegram.org", "t.me", "telegram.me", "x.com", "twitter.com", "twimg.com", "discord.com",
+    "telegram.org", "t.me", "telegram.me", "telesco.pe", "x.com", "twitter.com", "twimg.com", "discord.com",
     "discord.gg", "discord.media", "discordapp.com", "instagram.com", "cdninstagram.com",
     "facebook.com", "fbcdn.net", "whatsapp.com", "whatsapp.net", "reddit.com", "redd.it",
     "snapchat.com", "pinterest.com", "threads.net", "linkedin.com", "signal.org", "line.me", "medium.com", "quora.com"
@@ -163,7 +163,7 @@ function ruleSet(path, behavior) {
   return {
     type: "http", behavior, format: "mrs",
     url: `${RULE_BASE}/${path}`,
-    path: `./ruleset/${path.split("/").pop()}`,
+    path: `./ruleset/${path.replace("/", "-")}`,
     interval: 259200
   };
 }
@@ -327,6 +327,7 @@ function main(params) {
   }
   rules.push(
     "RULE-SET,telegram-site,社交",
+    "RULE-SET,telegram-ip,社交,no-resolve",
     "RULE-SET,netflix-site,流媒体",
     "DOMAIN-SUFFIX,cn,国内流量",
     "RULE-SET,cn-site,国内流量",
@@ -350,6 +351,7 @@ function main(params) {
       "private-ip": ruleSet("geoip/private.mrs", "ipcidr"),
       "ads": ruleSet("geosite/category-ads-all.mrs", "domain"),
       "telegram-site": ruleSet("geosite/telegram.mrs", "domain"),
+      "telegram-ip": ruleSet("geoip/telegram.mrs", "ipcidr"),
       "netflix-site": ruleSet("geosite/netflix.mrs", "domain"),
       "cn-site": ruleSet("geosite/cn.mrs", "domain"),
       "cn-ip": ruleSet("geoip/cn.mrs", "ipcidr"),
