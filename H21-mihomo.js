@@ -3,7 +3,7 @@
 // 与 Concord 版同功能，地区组用 mihomo 支持的 url-test（mihomo 不支持 smart）。
 // 设计：手动选择优先。主代理选地区，应用组默认跟随主代理，地区内部自动选最快节点。
 // 国内流量默认直连；订阅有国内节点时，可在「国内流量」组切到国内节点（免流用户用）。
-// 分组：可见「地区·倍率」合并组，组内是国家×倍率组合池（如 香港·低倍率/香港·高倍率），内部自动选最快。
+// 分组：可见「地区·家宽」合并组，组内是国家×家宽组合池（如 美国·家宽），内部自动选最快；低倍率/高倍率各有可见策略组。
 // 垃圾节点屏蔽：信息行/过期/剩余流量/官网广告/无效占位/完全重复自动过滤，不误杀正常节点。
 // 用法：在支持 JS 覆写的客户端中填入本脚本链接，刷新订阅即可。
 
@@ -19,8 +19,9 @@ const ICONS = {
   social: ICON_BASE + "/social.svg",
   dev: ICON_BASE + "/dev.svg",
   final: ICON_BASE + "/final.svg",
-  regionRate: ICON_BASE + "/region-rate.svg",
+  regionHome: ICON_BASE + "/region-home.svg",
   premium: ICON_BASE + "/premium.svg",
+  low: ICON_BASE + "/low.svg",
 };
 
 const TEST_URL = "https://www.gstatic.com/generate_204";
@@ -588,12 +589,18 @@ function main(params) {
   const premiumName = premiumNodes.length ? "高倍率节点" : "高倍率节点（无）";
   const premiumAutoName = premiumNodes.length ? "高倍率自动" : "高倍率自动（无）";
   const premiumAuto = autoGroup(premiumAutoName, premiumNodes.length ? premiumNodes : ["REJECT"]);
-  const residential = pool("家宽节点", n => /家宽|住宅|家庭宽带|residential|\bISP\b/i.test(n));
+  // 低倍率：可见策略组（第一项自动选最快，也可手动选具体低倍节点），无节点标（无）
+  const lowNodes = nodes.filter(n => multiplierOf(n.name) < 1 || /低倍/.test(n.name)).map(n => n.name);
+  const lowName = lowNodes.length ? "低倍率节点" : "低倍率节点（无）";
+  const lowAutoName = lowNodes.length ? "低倍率自动" : "低倍率自动（无）";
+  const lowAuto = autoGroup(lowAutoName, lowNodes.length ? lowNodes : ["REJECT"]);
+  const isResidential = n => /家宽|住宅|家庭宽带|residential|\bISP\b/i.test(n);
+  const residential = pool("家宽节点", isResidential);
 
   const groups = [];
   // 地区组（隐藏，内部自动选最快）
   for (const r of regionNames) groups.push(autoGroup(r, byRegion.get(r)));
-  groups.push(premiumAuto, residential);
+  groups.push(premiumAuto, lowAuto, residential);
 
   // 国内节点池：没有就明确标（无），不拿别的组冒充
   const cnNodes = byRegion.get(CN_REGION) || [];
@@ -606,32 +613,29 @@ function main(params) {
   const domesticMembers = ["DIRECT", cnPoolName,
     ...cnNodes.filter(n => n !== CN_REGION && n !== "DIRECT")];
 
-  // 国家×倍率组合池：每个国家分低倍(<1)/1倍(含未标注)/高倍(>1)，
-  // 只生成有节点的组合（如「🇭🇰 香港·低倍率」「🇭🇰 香港·高倍率」），空组合不显示不冒充
-  const rateDefs = [
-    ["低倍率", v => v < 1],
-    ["1倍率", v => v === 1],
-    ["高倍率", v => v > 1]
-  ];
-  const comboNames = [];
+  // 国家×家宽组合池：每个国家只收该国的家宽节点（如「🇺🇸 美国·家宽」），
+  // 只生成有家宽节点的国家，空组合不显示不冒充
+  const homeComboNames = [];
   for (const r of regionNames) {
-    for (const [rateLabel, test] of rateDefs) {
-      const hit = byRegion.get(r).filter(n => test(multiplierOf(n)));
-      if (!hit.length) continue;
-      const comboName = `${r}·${rateLabel}`;
-      comboNames.push(comboName);
-      groups.push(autoGroup(comboName, hit));
-    }
+    const hit = byRegion.get(r).filter(n => isResidential(n));
+    if (!hit.length) continue;
+    const comboName = `${r}·家宽`;
+    homeComboNames.push(comboName);
+    groups.push(autoGroup(comboName, hit));
   }
 
-  const mainMembers = [...regionNames, "地区·倍率", premiumName, residential.name];
-  const appMembers = ["主代理", ...regionNames, "地区·倍率", premiumName, residential.name];
+  const mainMembers = [...regionNames, "地区·家宽", lowName, premiumName, residential.name];
+  const appMembers = ["主代理", ...regionNames, "地区·家宽", lowName, premiumName, residential.name];
 
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
   groups.push(selectGroup("静态", nodes.map(n => n.name), ICONS.static, TEST_URL));
   groups.push(selectGroup("国内流量", domesticMembers, ICONS.cn, "https://www.baidu.com/"));
-  // 可见合并组：国家×倍率组合池，只挂一个图标（内部自动最快）；高倍率策略组也放进来方便找
-  groups.push(selectGroup("地区·倍率", [premiumName, ...comboNames], ICONS.regionRate, TEST_URL));
+  // 可见合并组：国家×家宽组合池，只挂一个图标（内部自动最快）；第一项是全部家宽自动池
+  groups.push(selectGroup("地区·家宽", [residential.name, ...homeComboNames], ICONS.regionHome, TEST_URL));
+  // 低倍率可见策略组：自动选最快或手动选具体节点
+  groups.push(selectGroup(lowName,
+    lowNodes.length ? [lowAutoName, ...lowNodes] : ["REJECT"],
+    ICONS.low, TEST_URL));
   // 高倍率可见策略组：自动选最快或手动选具体节点
   groups.push(selectGroup(premiumName,
     premiumNodes.length ? [premiumAutoName, ...premiumNodes] : ["REJECT"],
