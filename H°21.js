@@ -2,7 +2,7 @@
 // 适配 FlClash 0.9.7：节点字段类型归一化（字符串型 port/udp/tls 等转回数字/布尔），顶层只保留脚本生成的键，避免新版逐个报告类型错误。
 // 设计：手动选择优先。主代理选地区，应用组默认跟随主代理，地区内部自动选最快节点。
 // 国内流量默认直连；订阅有国内节点时，可在「国内流量」组切到国内节点（免流用户用）。
-// AI 拆子组：ChatGPT/Claude/Gemini/Grok/Copilot/Perplexity/Muse/其他AI 各自选节点，默认跟随 AI 总组。
+// AI/流媒体/社交拆子组：主要服务各自选节点，默认跟随各自总组。
 // 分组：可见「地区·家宽」合并组，组内是国家×家宽组合池（如 美国·家宽），内部自动选最快；低倍率/高倍率各有可见策略组。
 // 垃圾节点屏蔽：信息行/过期/剩余流量/官网广告/无效占位/完全重复自动过滤，不误杀正常节点。
 // 用法：在支持 JS 覆写的客户端中填入本脚本链接，刷新订阅即可。
@@ -29,6 +29,20 @@ const ICONS = {
   perplexity: ICON_BASE + "/perplexity.svg",
   muse: ICON_BASE + "/muse.svg",
   otherAi: ICON_BASE + "/other-ai.svg",
+  youtube: ICON_BASE + "/youtube.svg",
+  netflix: ICON_BASE + "/netflix.svg",
+  tiktok: ICON_BASE + "/tiktok.svg",
+  spotify: ICON_BASE + "/spotify.svg",
+  disney: ICON_BASE + "/disney.svg",
+  twitch: ICON_BASE + "/twitch.svg",
+  otherStreaming: ICON_BASE + "/other-streaming.svg",
+  telegram: ICON_BASE + "/telegram.svg",
+  x: ICON_BASE + "/x.svg",
+  discord: ICON_BASE + "/discord.svg",
+  instagram: ICON_BASE + "/instagram.svg",
+  facebook: ICON_BASE + "/facebook.svg",
+  whatsapp: ICON_BASE + "/whatsapp.svg",
+  otherSocial: ICON_BASE + "/other-social.svg",
 };
 
 const TEST_URL = "https://www.gstatic.com/generate_204";
@@ -386,17 +400,61 @@ const AI_SERVICES = [
   ]}
 ];
 
-const APPS = [
-  { name: "流媒体", icon: ICONS.streaming, test: "https://www.netflix.com/", domains: [
-    "netflix.com", "nflxvideo.net", "nflximg.net", "nflxext.com", "fast.com", "youtube.com", "youtu.be",
-    "youtube-nocookie.com", "youtubei.googleapis.com", "googlevideo.com", "ytimg.com", "yt.be",
-    "tiktok.com", "tiktokcdn.com", "tiktokv.com", "musical.ly", "byteoversea.com", "spotify.com",
-    "scdn.co", "spotifycdn.com", "disneyplus.com", "bamgrid.com",
-    "dssott.com", "max.com", "hbomax.com", "primevideo.com", "aiv-cdn.net", "tv.apple.com",
-    "twitch.tv", "ttvnw.net", "hulu.com", "paramountplus.com", "peacocktv.com", "crunchyroll.com",
-    "soundcloud.com", "vimeo.com", "dailymotion.com", "bilibili.tv", "music.apple.com",
-    "discoveryplus.com", "pluto.tv", "tubitv.com", "viki.com", "iq.com", "wetv.vip", "viu.com", "funimation.com"
+const STREAMING_SERVICES = [
+  { name: "YouTube", icon: ICONS.youtube, test: "https://www.youtube.com/", domains: [
+    "youtube.com", "youtu.be", "youtube-nocookie.com", "youtubei.googleapis.com", "googlevideo.com", "ytimg.com", "yt.be"
   ]},
+  { name: "Netflix", icon: ICONS.netflix, test: "https://www.netflix.com/", domains: [
+    "netflix.com", "nflxvideo.net", "nflximg.net", "nflxext.com", "fast.com"
+  ]},
+  { name: "TikTok", icon: ICONS.tiktok, test: "https://www.tiktok.com/", domains: [
+    "tiktok.com", "tiktokcdn.com", "tiktokv.com", "musical.ly", "byteoversea.com"
+  ]},
+  { name: "Spotify", icon: ICONS.spotify, test: "https://open.spotify.com/", domains: [
+    "spotify.com", "scdn.co", "spotifycdn.com"
+  ]},
+  { name: "Disney+", icon: ICONS.disney, test: "https://www.disneyplus.com/", domains: [
+    "disneyplus.com", "bamgrid.com", "dssott.com"
+  ]},
+  { name: "Twitch", icon: ICONS.twitch, test: "https://www.twitch.tv/", domains: [
+    "twitch.tv", "ttvnw.net"
+  ]},
+  { name: "其他流媒体", icon: ICONS.otherStreaming, test: "https://www.hulu.com/", domains: [
+    "max.com", "hbomax.com", "primevideo.com", "aiv-cdn.net", "tv.apple.com", "hulu.com",
+    "paramountplus.com", "peacocktv.com", "crunchyroll.com", "soundcloud.com", "vimeo.com",
+    "dailymotion.com", "bilibili.tv", "music.apple.com", "discoveryplus.com", "pluto.tv",
+    "tubitv.com", "viki.com", "iq.com", "wetv.vip", "viu.com", "funimation.com"
+  ]}
+];
+
+const SOCIAL_SERVICES = [
+  { name: "Telegram", icon: ICONS.telegram, test: "https://api.telegram.org/", domains: [
+    "telegram.org", "t.me", "telegram.me", "telesco.pe"
+  ]},
+  { name: "X", icon: ICONS.x, test: "https://x.com/", domains: [
+    "x.com", "twitter.com", "twimg.com"
+  ]},
+  { name: "Discord", icon: ICONS.discord, test: "https://discord.com/", domains: [
+    "discord.com", "discord.gg", "discord.media", "discordapp.com", "discordapp.net", "discordcdn.com"
+  ]},
+  { name: "Instagram", icon: ICONS.instagram, test: "https://www.instagram.com/", domains: [
+    "instagram.com", "cdninstagram.com"
+  ]},
+  { name: "Facebook", icon: ICONS.facebook, test: "https://www.facebook.com/", domains: [
+    "facebook.com", "fbcdn.net", "fb.com", "messenger.com", "meta.com", "threads.net", "threads.com"
+  ]},
+  { name: "WhatsApp", icon: ICONS.whatsapp, test: "https://www.whatsapp.com/", domains: [
+    "whatsapp.com", "whatsapp.net", "wa.me"
+  ]},
+  { name: "其他社交", icon: ICONS.otherSocial, test: "https://www.reddit.com/", domains: [
+    "reddit.com", "redd.it", "redditmedia.com", "redditstatic.com", "snapchat.com", "snap.com",
+    "sc-cdn.net", "pinterest.com", "pinimg.com", "linkedin.com", "licdn.com", "lnkd.in",
+    "signal.org", "whispersystems.org", "line.me", "line-apps.com", "line-scdn.net",
+    "medium.com", "quora.com", "substack.com", "tumblr.com", "bsky.app", "bsky.social", "mastodon.social"
+  ]}
+];
+
+const APPS = [
   { name: "游戏", icon: ICONS.gaming, test: "https://store.steampowered.com/", domains: [
     "steampowered.com", "steamcommunity.com", "steamstatic.com", "steamcontent.com", "epicgames.com",
     "epicgames.dev", "unrealengine.com", "ea.com", "origin.com",
@@ -406,16 +464,6 @@ const APPS = [
     "rockstargames.com", "hoyoverse.com", "riotcdn.net", "valorant.com", "activision.com",
     "callofduty.com", "supercell.com", "nianticlabs.com", "pokemon.com", "garena.com", "sega.com",
     "square-enix.com", "capcom.com", "bandainamcoent.com", "nintendo.co.jp"
-  ]},
-  { name: "社交", icon: ICONS.social, test: "https://api.telegram.org/", domains: [
-    "telegram.org", "t.me", "telegram.me", "telesco.pe", "x.com", "twitter.com", "twimg.com", "discord.com",
-    "discord.gg", "discord.media", "discordapp.com", "discordapp.net", "discordcdn.com",
-    "instagram.com", "cdninstagram.com", "facebook.com", "fbcdn.net", "fb.com", "messenger.com",
-    "meta.com", "whatsapp.com", "whatsapp.net", "wa.me", "reddit.com", "redd.it", "redditmedia.com",
-    "redditstatic.com", "snapchat.com", "snap.com", "sc-cdn.net", "pinterest.com", "pinimg.com",
-    "threads.net", "threads.com", "linkedin.com", "licdn.com", "lnkd.in", "signal.org",
-    "whispersystems.org", "line.me", "line-apps.com", "line-scdn.net", "medium.com", "quora.com",
-    "substack.com", "tumblr.com", "bsky.app", "bsky.social", "mastodon.social"
   ]},
   { name: "开发", icon: ICONS.dev, test: "https://api.github.com/", domains: [
     "github.com", "githubusercontent.com", "githubassets.com", "github.io", "githubcopilot.com",
@@ -678,7 +726,18 @@ function main(params) {
   for (const svc of AI_SERVICES) {
     groups.push(selectGroup(svc.name, ["AI", ...appMembers], svc.icon, svc.test));
   }
-  for (const app of APPS) groups.push(selectGroup(app.name, appMembers, app.icon, app.test));
+  // 流媒体总组默认跟随主代理；子组默认跟随流媒体总组，可单独改
+  groups.push(selectGroup("流媒体", appMembers, ICONS.streaming, "https://www.netflix.com/"));
+  for (const svc of STREAMING_SERVICES) {
+    groups.push(selectGroup(svc.name, ["流媒体", ...appMembers], svc.icon, svc.test));
+  }
+  groups.push(selectGroup(APPS[0].name, appMembers, APPS[0].icon, APPS[0].test));
+  // 社交总组默认跟随主代理；子组默认跟随社交总组，可单独改
+  groups.push(selectGroup("社交", appMembers, ICONS.social, "https://api.telegram.org/"));
+  for (const svc of SOCIAL_SERVICES) {
+    groups.push(selectGroup(svc.name, ["社交", ...appMembers], svc.icon, svc.test));
+  }
+  groups.push(selectGroup(APPS[1].name, appMembers, APPS[1].icon, APPS[1].test));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
 
   // 规则：局域网直连 → 广告拦截 → 应用分流 → 国内走「国内流量」组（默认直连）→ 其余走兜底
@@ -697,6 +756,12 @@ function main(params) {
   for (const svc of AI_SERVICES) {
     for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${svc.name}`);
   }
+  for (const svc of STREAMING_SERVICES) {
+    for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${svc.name}`);
+  }
+  for (const svc of SOCIAL_SERVICES) {
+    for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${svc.name}`);
+  }
   for (const app of APPS) {
     for (const d of app.domains) rules.push(`DOMAIN-SUFFIX,${d},${app.name}`);
   }
@@ -704,14 +769,14 @@ function main(params) {
     // 域名规则集补漏（应用域名表之外的同类服务），!cn 集不含国内服务
     "RULE-SET,ai-site,AI",
     "RULE-SET,social-site,社交",
-    "RULE-SET,youtube-site,流媒体",
-    "RULE-SET,telegram-site,社交",
-    "RULE-SET,netflix-site,流媒体",
+    "RULE-SET,youtube-site,YouTube",
+    "RULE-SET,telegram-site,Telegram",
+    "RULE-SET,netflix-site,Netflix",
     // 直连 IP 流量（表情包/媒体/通话不走域名）：按 IP 段归组，不掉兜底
-    "RULE-SET,telegram-ip,社交,no-resolve",
-    "RULE-SET,facebook-ip,社交,no-resolve",
-    "RULE-SET,twitter-ip,社交,no-resolve",
-    "RULE-SET,netflix-ip,流媒体,no-resolve",
+    "RULE-SET,telegram-ip,Telegram,no-resolve",
+    "RULE-SET,facebook-ip,Facebook,no-resolve",
+    "RULE-SET,twitter-ip,X,no-resolve",
+    "RULE-SET,netflix-ip,Netflix,no-resolve",
     "RULE-SET,google-ip,主代理,no-resolve",
     "DOMAIN-SUFFIX,cn,国内流量",
     "RULE-SET,cn-site,国内流量",
