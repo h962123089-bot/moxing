@@ -1,7 +1,7 @@
 // H°21 — Concord 订阅覆写脚本（原创实现，2026-12-17 重写）
 // 设计：手动选择优先。主代理选地区，应用组默认跟随主代理，地区内部自动选最快节点。
 // 国内流量默认直连；订阅有国内节点时，可在「国内流量」组切到国内节点（免流用户用）。
-// 分组：可见「地区·倍率」合并组，地区/倍率池内部自动选最快。
+// 分组：可见「地区·倍率」合并组，组内是国家×倍率组合池（如 香港·低倍率/香港·高倍率），内部自动选最快。
 // 垃圾节点屏蔽：信息行/过期/剩余流量/官网广告/无效占位/完全重复自动过滤，不误杀正常节点。
 // 用法：在支持 JS 覆写的客户端中填入本脚本链接，刷新订阅即可。
 
@@ -286,16 +286,23 @@ function main(params) {
   const domesticMembers = ["DIRECT", cnPoolName,
     ...cnNodes.filter(n => n !== CN_REGION && n !== "DIRECT")];
 
-  // 按倍率分桶：低倍(<1) / 1倍(含未标注) / 高倍(>1)，空桶标（无）不冒充
-  const rateBuckets = [
-    ["⬇️ 低倍率", n => multiplierOf(n) < 1],
-    ["1️⃣ 1倍率", n => multiplierOf(n) === 1],
-    ["⬆️ 高倍率", n => multiplierOf(n) > 1]
-  ].map(([label, test]) => {
-    const hit = nodes.filter(n => test(n.name)).map(n => n.name);
-    return hit.length ? smartGroup(label, hit) : smartGroup(`${label}（无）`, ["REJECT"]);
-  });
-  groups.push(...rateBuckets);
+  // 国家×倍率组合池：每个国家分低倍(<1)/1倍(含未标注)/高倍(>1)，
+  // 只生成有节点的组合（如「🇭🇰 香港·低倍率」「🇭🇰 香港·高倍率」），空组合不显示不冒充
+  const rateDefs = [
+    ["低倍率", v => v < 1],
+    ["1倍率", v => v === 1],
+    ["高倍率", v => v > 1]
+  ];
+  const comboNames = [];
+  for (const r of regionNames) {
+    for (const [rateLabel, test] of rateDefs) {
+      const hit = byRegion.get(r).filter(n => test(multiplierOf(n)));
+      if (!hit.length) continue;
+      const comboName = `${r}·${rateLabel}`;
+      comboNames.push(comboName);
+      groups.push(smartGroup(comboName, hit));
+    }
+  }
 
   const mainMembers = [...regionNames, "地区·倍率", premium.name, residential.name];
   const appMembers = ["主代理", ...regionNames];
@@ -303,8 +310,8 @@ function main(params) {
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
   groups.push(selectGroup("静态", nodes.map(n => n.name), ICONS.static, TEST_URL));
   groups.push(selectGroup("国内流量", domesticMembers, ICONS.cn, "https://www.baidu.com/"));
-  // 可见合并组：地区组 + 倍率池放一起选，只挂一个图标（内部自动最快）
-  groups.push(selectGroup("地区·倍率", [...regionNames, ...rateBuckets.map(g => g.name)], ICONS.proxy, TEST_URL));
+  // 可见合并组：只放国家×倍率组合池，只挂一个图标（内部自动最快）
+  groups.push(selectGroup("地区·倍率", comboNames, ICONS.proxy, TEST_URL));
   for (const app of APPS) groups.push(selectGroup(app.name, appMembers, app.icon, app.test));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
 
