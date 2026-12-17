@@ -36,6 +36,7 @@ const ICONS = {
   disney: ICON_BASE + "/disney.svg",
   twitch: ICON_BASE + "/twitch.svg",
   otherStreaming: ICON_BASE + "/other-streaming.svg",
+  ehentai: ICON_BASE + "/ehentai.svg",
   telegram: ICON_BASE + "/telegram.svg",
   x: ICON_BASE + "/x.svg",
   discord: ICON_BASE + "/discord.svg",
@@ -418,6 +419,10 @@ const STREAMING_SERVICES = [
   ]},
   { name: "Twitch", icon: ICONS.twitch, test: "https://www.twitch.tv/", domains: [
     "twitch.tv", "ttvnw.net"
+  ]},
+  { name: "E-Hentai", icon: ICONS.ehentai, test: "https://e-hentai.org/", domains: [
+    "e-hentai.org", "exhentai.org", "ehgt.org", "hath.network", "ehwiki.org",
+    "ehtracker.org", "hentaiathome.net", "hentaiverse.org"
   ]},
   { name: "其他流媒体", icon: ICONS.otherStreaming, test: "https://www.hulu.com/", domains: [
     "max.com", "hbomax.com", "primevideo.com", "aiv-cdn.net", "tv.apple.com", "hulu.com",
