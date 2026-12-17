@@ -2,6 +2,7 @@
 // 与 Concord 版同功能，地区组用 mihomo 支持的 url-test（mihomo 不支持 smart）。
 // 设计：手动选择优先。主代理选地区，应用组默认跟随主代理，地区内部自动选最快节点。
 // 国内流量默认直连；订阅有国内节点时，可在「国内流量」组切到国内节点（免流用户用）。
+// 分组：可见「按地区」「按倍率」组，地区/倍率池内部自动选最快。
 // 垃圾节点屏蔽：信息行/过期/剩余流量/官网广告/无效占位/完全重复自动过滤，不误杀正常节点。
 // 用法：在支持 JS 覆写的客户端中填入本脚本链接，刷新订阅即可。
 
@@ -197,6 +198,16 @@ function regionOf(name) {
   return OTHER_REGION;
 }
 
+
+// 倍率解析：0.5x / 1x / 2倍 / 倍率2 / x2；没标注按 1 倍
+function multiplierOf(name) {
+  let m = name.match(/倍率\s*[:：]?\s*(\d+(?:\.\d+)?)/);
+  if (!m) m = name.match(/(?:^|[\s|\-_/[(（])[x×]\s*(\d+(?:\.\d+)?)(?![\d.])/i);
+  if (!m) m = name.match(/(\d+(?:\.\d+)?)\s*(?:x|倍)(?![a-z])/i);
+  const v = m ? parseFloat(m[1]) : 1;
+  return Number.isFinite(v) && v > 0 ? v : 1;
+}
+
 function autoGroup(name, members, extra) {
   return Object.assign({
     name, type: "url-test", proxies: members, hidden: true,
@@ -256,7 +267,7 @@ function main(params) {
       ? autoGroup(label, hit)
       : autoGroup(`${label}（无）`, ["REJECT"]);
   };
-  const premium = pool("高倍率节点", n => /倍率|高倍|\d+(\.\d+)?\s*x/i.test(n));
+  const premium = pool("高倍率节点", n => multiplierOf(n) > 1 || /高倍/.test(n));
   const residential = pool("家宽节点", n => /家宽|住宅|家庭宽带|residential|\bISP\b/i.test(n));
 
   const groups = [];
@@ -275,12 +286,26 @@ function main(params) {
   const domesticMembers = ["DIRECT", cnPoolName,
     ...cnNodes.filter(n => n !== CN_REGION && n !== "DIRECT")];
 
-  const mainMembers = [...regionNames, premium.name, residential.name];
+  // 按倍率分桶：低倍(<1) / 1倍(含未标注) / 高倍(>1)，空桶标（无）不冒充
+  const rateBuckets = [
+    ["⬇️ 低倍率", n => multiplierOf(n) < 1],
+    ["1️⃣ 1倍率", n => multiplierOf(n) === 1],
+    ["⬆️ 高倍率", n => multiplierOf(n) > 1]
+  ].map(([label, test]) => {
+    const hit = nodes.filter(n => test(n.name)).map(n => n.name);
+    return hit.length ? autoGroup(label, hit) : autoGroup(`${label}（无）`, ["REJECT"]);
+  });
+  groups.push(...rateBuckets);
+
+  const mainMembers = [...regionNames, "📍 按地区", "💰 按倍率", premium.name, residential.name];
   const appMembers = ["主代理", ...regionNames];
 
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
   groups.push(selectGroup("静态", nodes.map(n => n.name), ICONS.static, TEST_URL));
   groups.push(selectGroup("国内流量", domesticMembers, ICONS.cn, "https://www.baidu.com/"));
+  // 可见分组：按地区选地区组（内部自动最快）；按倍率选倍率池（内部自动最快）
+  groups.push(selectGroup("📍 按地区", regionNames, ICONS.proxy, TEST_URL));
+  groups.push(selectGroup("💰 按倍率", rateBuckets.map(g => g.name), ICONS.static, TEST_URL));
   for (const app of APPS) groups.push(selectGroup(app.name, appMembers, app.icon, app.test));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
 
