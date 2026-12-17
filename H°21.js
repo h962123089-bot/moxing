@@ -1,4 +1,4 @@
-// H°21（基于 kanwox/Proxy-Rule 原脚本改造的通用版：全 smart、五大应用组、九宫格图标、自动选地区）
+// H°21（基于 kanwox/Proxy-Rule 原脚本改造的通用版：手动 select 跟随主代理、地区 smart、五大应用组、九宫格图标）
 //
 // 适配点：
 // - 地区组改中文名（🇭🇰 香港 / 🇯🇵 日本 / 🇺🇸 美国 等），正则不变
@@ -2313,6 +2313,7 @@ function main(params, profileName) {
         groups.push({
             name: app.name,
             type: "select",
+            url: app.test,
             icon: app.icon,
             proxies: appProxiesList
         });
@@ -2441,11 +2442,28 @@ function main(params, profileName) {
         "DOMAIN-SUFFIX,meta.ai,AI",
         "DOMAIN-SUFFIX,oaistatic.com,AI",
         "DOMAIN-SUFFIX,oaiusercontent.com,AI",
+        "DOMAIN-SUFFIX,huggingface.co,AI",
+        "DOMAIN-SUFFIX,poe.com,AI",
+        "DOMAIN-SUFFIX,character.ai,AI",
+        "DOMAIN-SUFFIX,midjourney.com,AI",
+        "DOMAIN-SUFFIX,runwayml.com,AI",
+        "DOMAIN-SUFFIX,elevenlabs.io,AI",
+        "DOMAIN-SUFFIX,cursor.com,AI",
+        "DOMAIN-SUFFIX,cursor.sh,AI",
+        "DOMAIN-SUFFIX,kimi.com,AI",
+        "DOMAIN-SUFFIX,moonshot.cn,AI",
         // 流媒体补 Twitch
         "DOMAIN-SUFFIX,twitch.tv,流媒体",
         "DOMAIN-SUFFIX,twitchcdn.net,流媒体",
         "DOMAIN-SUFFIX,ttvnw.net,流媒体",
         "DOMAIN-SUFFIX,googlevideo.com,流媒体",
+        "DOMAIN-SUFFIX,hulu.com,流媒体",
+        "DOMAIN-SUFFIX,max.com,流媒体",
+        "DOMAIN-SUFFIX,paramountplus.com,流媒体",
+        "DOMAIN-SUFFIX,peacocktv.com,流媒体",
+        "DOMAIN-SUFFIX,crunchyroll.com,流媒体",
+        "DOMAIN-SUFFIX,soundcloud.com,流媒体",
+        "DOMAIN-SUFFIX,vimeo.com,流媒体",
         // 游戏补 Epic / Xbox / PlayStation / Nintendo / EA / Ubisoft / Battle.net / GOG
         "DOMAIN-SUFFIX,epicgames.com,游戏",
         "DOMAIN-SUFFIX,xbox.com,游戏",
@@ -2455,6 +2473,13 @@ function main(params, profileName) {
         "DOMAIN-SUFFIX,ubisoft.com,游戏",
         "DOMAIN-SUFFIX,battle.net,游戏",
         "DOMAIN-SUFFIX,gog.com,游戏",
+        "DOMAIN-SUFFIX,riotgames.com,游戏",
+        "DOMAIN-SUFFIX,leagueoflegends.com,游戏",
+        "DOMAIN-SUFFIX,roblox.com,游戏",
+        "DOMAIN-SUFFIX,minecraft.net,游戏",
+        "DOMAIN-SUFFIX,mojang.com,游戏",
+        "DOMAIN-SUFFIX,rockstargames.com,游戏",
+        "DOMAIN-SUFFIX,hoyoverse.com,游戏",
         // 社交补 Discord / Instagram / Facebook / WhatsApp / Reddit / Snapchat / Pinterest
         "DOMAIN-SUFFIX,discord.com,社交",
         "DOMAIN-SUFFIX,discord.gg,社交",
@@ -2469,6 +2494,12 @@ function main(params, profileName) {
         "DOMAIN-SUFFIX,snapchat.com,社交",
         "DOMAIN-SUFFIX,pinterest.com,社交",
         "DOMAIN-SUFFIX,discord.media,社交",
+        "DOMAIN-SUFFIX,threads.net,社交",
+        "DOMAIN-SUFFIX,linkedin.com,社交",
+        "DOMAIN-SUFFIX,signal.org,社交",
+        "DOMAIN-SUFFIX,line.me,社交",
+        "DOMAIN-SUFFIX,medium.com,社交",
+        "DOMAIN-SUFFIX,quora.com,社交",
         // 开发补 GitLab / Docker / VSCode / npm / Python / Linux / Cloudflare
         "DOMAIN-SUFFIX,gitlab.com,开发",
         "DOMAIN-SUFFIX,docker.com,开发",
@@ -2482,6 +2513,16 @@ function main(params, profileName) {
         "DOMAIN-SUFFIX,linux.org,开发",
         "DOMAIN-SUFFIX,kernel.org,开发",
         "DOMAIN-SUFFIX,cloudflare.com,开发",
+        "DOMAIN-SUFFIX,stackoverflow.com,开发",
+        "DOMAIN-SUFFIX,jetbrains.com,开发",
+        "DOMAIN-SUFFIX,golang.org,开发",
+        "DOMAIN-SUFFIX,go.dev,开发",
+        "DOMAIN-SUFFIX,rust-lang.org,开发",
+        "DOMAIN-SUFFIX,apache.org,开发",
+        "DOMAIN-SUFFIX,maven.org,开发",
+        "DOMAIN-SUFFIX,gradle.org,开发",
+        "DOMAIN-SUFFIX,vercel.com,开发",
+        "DOMAIN-SUFFIX,netlify.com,开发",
 
         "RULE-SET,google-domain,开发",
         "RULE-SET,apple-domain,主代理",
@@ -2491,7 +2532,7 @@ function main(params, profileName) {
 
         "RULE-SET,cn-domain,DIRECT",
         
-        "RULE-SET,cn-ip,DIRECT",
+        "RULE-SET,cn-ip,DIRECT,no-resolve",
 
         "MATCH,兜底"
     ];
