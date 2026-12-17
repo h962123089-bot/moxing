@@ -2,6 +2,7 @@
 // 适配 FlClash 0.9.7：节点字段类型归一化（字符串型 port/udp/tls 等转回数字/布尔），顶层只保留脚本生成的键，避免新版逐个报告类型错误。
 // 设计：手动选择优先。主代理选地区，应用组默认跟随主代理，地区内部自动选最快节点。
 // 国内流量默认直连；订阅有国内节点时，可在「国内流量」组切到国内节点（免流用户用）。
+// AI 拆子组：ChatGPT/Claude/Gemini/Grok/Copilot/Perplexity/Muse/其他AI 各自选节点，默认跟随 AI 总组。
 // 分组：可见「地区·家宽」合并组，组内是国家×家宽组合池（如 美国·家宽），内部自动选最快；低倍率/高倍率各有可见策略组。
 // 垃圾节点屏蔽：信息行/过期/剩余流量/官网广告/无效占位/完全重复自动过滤，不误杀正常节点。
 // 用法：在支持 JS 覆写的客户端中填入本脚本链接，刷新订阅即可。
@@ -21,6 +22,13 @@ const ICONS = {
   regionHome: ICON_BASE + "/region-home.svg",
   premium: ICON_BASE + "/premium.svg",
   low: ICON_BASE + "/low.svg",
+  chatgpt: ICON_BASE + "/chatgpt.svg",
+  claude: ICON_BASE + "/claude.svg",
+  grok: ICON_BASE + "/grok.svg",
+  copilot: ICON_BASE + "/copilot.svg",
+  perplexity: ICON_BASE + "/perplexity.svg",
+  muse: ICON_BASE + "/muse.svg",
+  otherAi: ICON_BASE + "/other-ai.svg",
 };
 
 const TEST_URL = "https://www.gstatic.com/generate_204";
@@ -345,15 +353,40 @@ const JUNK_SERVERS = ["example.com", "example.org", "your-server", "your_server"
   "127.0.0.1", "0.0.0.0", "::1", "localhost"];
 
 // 应用分流：组名 -> {测速地址, 域名后缀列表}
-const APPS = [
-  { name: "AI", icon: ICONS.ai, test: "https://chatgpt.com/", domains: [
-    "openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com", "anthropic.com", "claude.ai",
-    "gemini.google.com", "aistudio.google.com", "generativelanguage.googleapis.com", "deepmind.google",
-    "x.ai", "grok.com", "perplexity.ai", "copilot.microsoft.com", "copilot.com", "huggingface.co",
-    "poe.com", "character.ai", "midjourney.com", "runwayml.com", "elevenlabs.io", "cursor.com",
-    "cursor.sh", "meta.ai", "mistral.ai", "cohere.com", "together.ai", "openrouter.ai",
-    "groq.com", "replicate.com", "stability.ai", "suno.com", "you.com", "phind.com", "notebooklm.google.com"
+// AI 子组：每个服务单独选节点；子组第一项「AI」= 跟随 AI 总组，不单独设置时行为和以前一样。
+// AI 总组同时承接 ai-site 规则集里未单列的 AI 域名。
+const AI_SERVICES = [
+  { name: "ChatGPT", icon: ICONS.chatgpt, test: "https://chatgpt.com/", domains: [
+    "openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com"
   ]},
+  { name: "Claude", icon: ICONS.claude, test: "https://claude.ai/", domains: [
+    "anthropic.com", "claude.ai", "claude.com"
+  ]},
+  { name: "Gemini", icon: ICONS.ai, test: "https://gemini.google.com/", domains: [
+    "gemini.google.com", "aistudio.google.com", "generativelanguage.googleapis.com",
+    "deepmind.google", "notebooklm.google.com"
+  ]},
+  { name: "Grok", icon: ICONS.grok, test: "https://grok.com/", domains: [
+    "x.ai", "grok.com"
+  ]},
+  { name: "Copilot", icon: ICONS.copilot, test: "https://copilot.microsoft.com/", domains: [
+    "copilot.microsoft.com", "copilot.com"
+  ]},
+  { name: "Perplexity", icon: ICONS.perplexity, test: "https://www.perplexity.ai/", domains: [
+    "perplexity.ai"
+  ]},
+  { name: "Muse", icon: ICONS.muse, test: "https://www.meta.ai/", domains: [
+    "meta.ai"
+  ]},
+  { name: "其他AI", icon: ICONS.otherAi, test: "https://huggingface.co/", domains: [
+    "huggingface.co", "poe.com", "character.ai", "midjourney.com", "runwayml.com",
+    "elevenlabs.io", "cursor.com", "cursor.sh", "mistral.ai", "cohere.com",
+    "together.ai", "openrouter.ai", "groq.com", "replicate.com", "stability.ai",
+    "suno.com", "you.com", "phind.com"
+  ]}
+];
+
+const APPS = [
   { name: "流媒体", icon: ICONS.streaming, test: "https://www.netflix.com/", domains: [
     "netflix.com", "nflxvideo.net", "nflximg.net", "nflxext.com", "fast.com", "youtube.com", "youtu.be",
     "youtube-nocookie.com", "youtubei.googleapis.com", "googlevideo.com", "ytimg.com", "yt.be",
@@ -640,6 +673,11 @@ function main(params) {
   groups.push(selectGroup(premiumName,
     premiumNodes.length ? [premiumAutoName, ...premiumNodes] : ["REJECT"],
     ICONS.premium, TEST_URL));
+  // AI 总组默认跟随主代理；各 AI 子组默认跟随 AI 总组，可单独改地区/低倍/高倍/家宽
+  groups.push(selectGroup("AI", appMembers, ICONS.ai, "https://chatgpt.com/"));
+  for (const svc of AI_SERVICES) {
+    groups.push(selectGroup(svc.name, ["AI", ...appMembers], svc.icon, svc.test));
+  }
   for (const app of APPS) groups.push(selectGroup(app.name, appMembers, app.icon, app.test));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
 
@@ -656,6 +694,9 @@ function main(params) {
     ...FINANCE_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},国内流量`),
     "RULE-SET,ads,REJECT"
   ];
+  for (const svc of AI_SERVICES) {
+    for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${svc.name}`);
+  }
   for (const app of APPS) {
     for (const d of app.domains) rules.push(`DOMAIN-SUFFIX,${d},${app.name}`);
   }
