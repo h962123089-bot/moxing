@@ -1,10 +1,10 @@
 // H°21 Mihomo 版 — 订阅覆写脚本（原创实现）
 // 适配 FlClash 0.9.7：节点字段类型归一化（字符串型 port/udp/tls 等转回数字/布尔），顶层只保留脚本生成的键，避免新版逐个报告类型错误。
 // 与 Concord 版同功能，地区组用 mihomo 支持的 url-test（mihomo 不支持 smart）。
-// 设计：手动选择优先。主代理选地区，应用组默认跟随主代理，地区内部自动选最快节点。
+// 设计（极简分组）：可见组只有主代理/静态/国内流量/谷歌/AI/流媒体/兜底；手动选择优先，
+// 主代理选地区，谷歌/AI/流媒体/兜底默认跟随主代理，地区内部自动选最快节点。
 // 国内流量默认直连；订阅有国内节点时，可在「国内流量」组切到国内节点（免流用户用）。
-// AI/流媒体/社交拆子组：主要服务各自选节点，默认跟随各自总组。
-// 分组：可见「地区·家宽」合并组，组内是国家×家宽组合池（如 美国·家宽），内部自动选最快；低倍率/高倍率各有可见策略组。
+// 社交/游戏/开发不再单独成组，统一跟主代理；家宽/低倍/高倍只作隐藏池选项出现在主代理等组内，无节点不显示。
 // 垃圾节点屏蔽：信息行/过期/剩余流量/官网广告/无效占位/完全重复自动过滤，不误杀正常节点。
 // 用法：在支持 JS 覆写的客户端中填入本脚本链接，刷新订阅即可。
 
@@ -16,35 +16,7 @@ const ICONS = {
   cn: ICON_BASE + "/cn.svg",
   ai: ICON_BASE + "/ai.svg",
   streaming: ICON_BASE + "/streaming.svg",
-  gaming: ICON_BASE + "/gaming.svg",
-  social: ICON_BASE + "/social.svg",
-  dev: ICON_BASE + "/dev.svg",
   final: ICON_BASE + "/final.svg",
-  regionHome: ICON_BASE + "/region-home.svg",
-  premium: ICON_BASE + "/premium.svg",
-  low: ICON_BASE + "/low.svg",
-  chatgpt: ICON_BASE + "/chatgpt.svg",
-  claude: ICON_BASE + "/claude.svg",
-  grok: ICON_BASE + "/grok.svg",
-  copilot: ICON_BASE + "/copilot.svg",
-  perplexity: ICON_BASE + "/perplexity.svg",
-  muse: ICON_BASE + "/muse.svg",
-  otherAi: ICON_BASE + "/other-ai.svg",
-  youtube: ICON_BASE + "/youtube.svg",
-  netflix: ICON_BASE + "/netflix.svg",
-  tiktok: ICON_BASE + "/tiktok.svg",
-  spotify: ICON_BASE + "/spotify.svg",
-  disney: ICON_BASE + "/disney.svg",
-  twitch: ICON_BASE + "/twitch.svg",
-  otherStreaming: ICON_BASE + "/other-streaming.svg",
-  ehentai: ICON_BASE + "/ehentai.svg",
-  telegram: ICON_BASE + "/telegram.svg",
-  x: ICON_BASE + "/x.svg",
-  discord: ICON_BASE + "/discord.svg",
-  instagram: ICON_BASE + "/instagram.svg",
-  facebook: ICON_BASE + "/facebook.svg",
-  whatsapp: ICON_BASE + "/whatsapp.svg",
-  otherSocial: ICON_BASE + "/other-social.svg",
   google: ICON_BASE + "/google.svg",
 };
 
@@ -378,14 +350,13 @@ const JUNK_SERVERS = ["example.com", "example.org", "your-server", "your_server"
   "127.0.0.1", "0.0.0.0", "::1", "localhost"];
 
 // 应用分流：组名 -> {测速地址, 域名后缀列表}
-// AI 子组：每个服务单独选节点；子组第一项「AI」= 跟随 AI 总组，不单独设置时行为和以前一样。
-// AI 总组同时承接 ai-site 规则集里未单列的 AI 域名。
+// AI 域名表：全部归「AI」组（极简分组，不拆子组）。
 const AI_SERVICES = [
-  { name: "ChatGPT", icon: ICONS.chatgpt, test: "https://chatgpt.com/", domains: [
+  { name: "ChatGPT", icon: ICONS.ai, test: "https://chatgpt.com/", domains: [
     "openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com",
     "openaiapi-site.azureedge.net"
   ]},
-  { name: "Claude", icon: ICONS.claude, test: "https://claude.ai/", domains: [
+  { name: "Claude", icon: ICONS.ai, test: "https://claude.ai/", domains: [
     "anthropic.com", "claude.ai", "claude.com", "claudeusercontent.com"
   ]},
   { name: "Gemini", icon: ICONS.ai, test: "https://gemini.google.com/", domains: [
@@ -393,20 +364,20 @@ const AI_SERVICES = [
     "deepmind.google", "notebooklm.google.com", "bard.google.com",
     "ai.google.dev", "makersuite.google.com"
   ]},
-  { name: "Grok", icon: ICONS.grok, test: "https://grok.com/", domains: [
+  { name: "Grok", icon: ICONS.ai, test: "https://grok.com/", domains: [
     "x.ai", "grok.com"
   ]},
-  { name: "Copilot", icon: ICONS.copilot, test: "https://copilot.microsoft.com/", domains: [
+  { name: "Copilot", icon: ICONS.ai, test: "https://copilot.microsoft.com/", domains: [
     "copilot.microsoft.com", "copilot.com",
     "edgeservices.bing.com", "sydney.bing.com"
   ]},
-  { name: "Perplexity", icon: ICONS.perplexity, test: "https://www.perplexity.ai/", domains: [
+  { name: "Perplexity", icon: ICONS.ai, test: "https://www.perplexity.ai/", domains: [
     "perplexity.ai", "pplx.ai"
   ]},
-  { name: "Muse", icon: ICONS.muse, test: "https://www.meta.ai/", domains: [
+  { name: "Muse", icon: ICONS.ai, test: "https://www.meta.ai/", domains: [
     "meta.ai"
   ]},
-  { name: "其他AI", icon: ICONS.otherAi, test: "https://huggingface.co/", domains: [
+  { name: "其他AI", icon: ICONS.ai, test: "https://huggingface.co/", domains: [
     "huggingface.co", "poe.com", "character.ai", "midjourney.com", "runwayml.com",
     "elevenlabs.io", "cursor.com", "cursor.sh", "mistral.ai", "cohere.com",
     "together.ai", "openrouter.ai", "groq.com", "replicate.com", "stability.ai",
@@ -415,30 +386,30 @@ const AI_SERVICES = [
 ];
 
 const STREAMING_SERVICES = [
-  { name: "YouTube", icon: ICONS.youtube, test: "https://www.youtube.com/", domains: [
+  { name: "YouTube", icon: ICONS.ai, test: "https://www.youtube.com/", domains: [
     "youtube.com", "youtu.be", "youtube-nocookie.com", "youtubei.googleapis.com", "googlevideo.com", "ytimg.com", "yt.be"
   ]},
-  { name: "Netflix", icon: ICONS.netflix, test: "https://www.netflix.com/", domains: [
+  { name: "Netflix", icon: ICONS.ai, test: "https://www.netflix.com/", domains: [
     "netflix.com", "nflxvideo.net", "nflximg.net", "nflxext.com", "fast.com"
   ]},
-  { name: "TikTok", icon: ICONS.tiktok, test: "https://www.tiktok.com/", domains: [
+  { name: "TikTok", icon: ICONS.ai, test: "https://www.tiktok.com/", domains: [
     "tiktok.com", "tiktokcdn.com", "tiktokv.com", "musical.ly", "byteoversea.com",
     "ttlivecdn.com", "ttwstatic.com"
   ]},
-  { name: "Spotify", icon: ICONS.spotify, test: "https://open.spotify.com/", domains: [
+  { name: "Spotify", icon: ICONS.ai, test: "https://open.spotify.com/", domains: [
     "spotify.com", "scdn.co", "spotifycdn.com"
   ]},
-  { name: "Disney+", icon: ICONS.disney, test: "https://www.disneyplus.com/", domains: [
+  { name: "Disney+", icon: ICONS.ai, test: "https://www.disneyplus.com/", domains: [
     "disneyplus.com", "bamgrid.com", "dssott.com"
   ]},
-  { name: "Twitch", icon: ICONS.twitch, test: "https://www.twitch.tv/", domains: [
+  { name: "Twitch", icon: ICONS.ai, test: "https://www.twitch.tv/", domains: [
     "twitch.tv", "ttvnw.net", "twitchcdn.net"
   ]},
-  { name: "E-Hentai", icon: ICONS.ehentai, test: "https://e-hentai.org/", domains: [
+  { name: "E-Hentai", icon: ICONS.ai, test: "https://e-hentai.org/", domains: [
     "e-hentai.org", "exhentai.org", "ehgt.org", "hath.network", "ehwiki.org",
     "ehtracker.org", "hentaiathome.net", "hentaiverse.org"
   ]},
-  { name: "其他流媒体", icon: ICONS.otherStreaming, test: "https://www.hulu.com/", domains: [
+  { name: "其他流媒体", icon: ICONS.ai, test: "https://www.hulu.com/", domains: [
     "max.com", "hbomax.com", "primevideo.com", "aiv-cdn.net", "tv.apple.com", "hulu.com",
     "paramountplus.com", "peacocktv.com", "crunchyroll.com", "soundcloud.com", "vimeo.com",
     "dailymotion.com", "bilibili.tv", "music.apple.com", "discoveryplus.com", "pluto.tv",
@@ -447,27 +418,27 @@ const STREAMING_SERVICES = [
 ];
 
 const SOCIAL_SERVICES = [
-  { name: "Telegram", icon: ICONS.telegram, test: "https://api.telegram.org/", domains: [
+  { name: "Telegram", icon: ICONS.ai, test: "https://api.telegram.org/", domains: [
     "telegram.org", "t.me", "telegram.me", "telesco.pe",
     "telegram.dog", "graph.org", "telegra.ph"
   ]},
-  { name: "X", icon: ICONS.x, test: "https://x.com/", domains: [
+  { name: "X", icon: ICONS.ai, test: "https://x.com/", domains: [
     "x.com", "twitter.com", "twimg.com", "t.co"
   ]},
-  { name: "Discord", icon: ICONS.discord, test: "https://discord.com/", domains: [
+  { name: "Discord", icon: ICONS.ai, test: "https://discord.com/", domains: [
     "discord.com", "discord.gg", "discord.media", "discordapp.com", "discordapp.net", "discordcdn.com"
   ]},
-  { name: "Instagram", icon: ICONS.instagram, test: "https://www.instagram.com/", domains: [
+  { name: "Instagram", icon: ICONS.ai, test: "https://www.instagram.com/", domains: [
     "instagram.com", "cdninstagram.com", "ig.me"
   ]},
-  { name: "Facebook", icon: ICONS.facebook, test: "https://www.facebook.com/", domains: [
+  { name: "Facebook", icon: ICONS.ai, test: "https://www.facebook.com/", domains: [
     "facebook.com", "fbcdn.net", "fb.com", "fb.watch", "messenger.com",
     "meta.com", "threads.net", "threads.com"
   ]},
-  { name: "WhatsApp", icon: ICONS.whatsapp, test: "https://www.whatsapp.com/", domains: [
+  { name: "WhatsApp", icon: ICONS.ai, test: "https://www.whatsapp.com/", domains: [
     "whatsapp.com", "whatsapp.net", "wa.me", "whatsapp.biz"
   ]},
-  { name: "其他社交", icon: ICONS.otherSocial, test: "https://www.reddit.com/", domains: [
+  { name: "其他社交", icon: ICONS.ai, test: "https://www.reddit.com/", domains: [
     "reddit.com", "redd.it", "redditmedia.com", "redditstatic.com", "snapchat.com", "snap.com",
     "sc-cdn.net", "pinterest.com", "pinimg.com", "linkedin.com", "licdn.com", "lnkd.in",
     "signal.org", "whispersystems.org", "line.me", "line-apps.com", "line-scdn.net",
@@ -480,7 +451,7 @@ const SOCIAL_SERVICES = [
 // rr---sn-*.xn--ngstr-lra8j.com（Google 缓存下载域名，googlevideo 别名）；
 // 漏一个下载域名就会落到主代理、与谷歌组出口不一致而转圈/安装失败。
 // 注：googlevideo.com 本体与 YouTube 共用，仍归 YouTube 组，不抢。
-const GOOGLE = { name: "谷歌", icon: ICONS.google, test: "https://www.google.com/", domains: [
+const GOOGLE = { name: "谷歌", icon: ICONS.ai, test: "https://www.google.com/", domains: [
   "play.google.com", "play.googleapis.com", "play-fe.googleapis.com",
   "android.clients.google.com", "android.apis.google.com", "android.googleapis.com",
   "gvt1.com", "gvt2.com", "gvt3.com", "gvt1-cn.com", "gvt2-cn.com", "ggpht.com",
@@ -512,7 +483,7 @@ const GOOGLE_DOWNLOAD_DOMAINS = [
 ];
 
 const APPS = [
-  { name: "游戏", icon: ICONS.gaming, test: "https://store.steampowered.com/", domains: [
+  { name: "游戏", icon: ICONS.ai, test: "https://store.steampowered.com/", domains: [
     "steampowered.com", "steamcommunity.com", "steamstatic.com", "steamcontent.com", "epicgames.com",
     "epicgames.dev", "unrealengine.com", "ea.com", "origin.com",
     "ubisoft.com", "battle.net", "blizzard.com", "xbox.com", "xboxlive.com", "playstation.com",
@@ -524,7 +495,7 @@ const APPS = [
     "valvesoftware.com", "steamcdn-a.akamaihd.net", "fortnite.com", "ubi.com",
     "curseforge.com", "modrinth.com", "nexusmods.com", "itch.io", "humblebundle.com"
   ]},
-  { name: "开发", icon: ICONS.dev, test: "https://api.github.com/", domains: [
+  { name: "开发", icon: ICONS.ai, test: "https://api.github.com/", domains: [
     "github.com", "githubusercontent.com", "githubassets.com", "github.io", "githubcopilot.com",
     "gitlab.com", "docker.com", "docker.io", "dockerusercontent.com", "npmjs.com", "npmjs.org",
     "yarnpkg.com", "pypi.org", "python.org", "kernel.org", "cloudflare.com", "workers.dev", "pages.dev",
@@ -545,29 +516,29 @@ const APPS = [
 // 桌面端进程名不是包名，这些规则不命中、无副作用。浏览器不收（网页按域名分流）。
 const PROCESS_RULES = [
   // AI 子组
-  ["com.openai.chatgpt", "ChatGPT"], ["com.anthropic.claude", "Claude"],
-  ["com.google.android.apps.bard", "Gemini"], ["ai.x.grok", "Grok"],
-  ["com.microsoft.copilot", "Copilot"], ["ai.perplexity.app.android", "Perplexity"],
-  ["com.facebook.stella", "Muse"],
+  ["com.openai.chatgpt", "AI"], ["com.anthropic.claude", "AI"],
+  ["com.google.android.apps.bard", "AI"], ["ai.x.grok", "AI"],
+  ["com.microsoft.copilot", "AI"], ["ai.perplexity.app.android", "AI"],
+  ["com.facebook.stella", "AI"],
   // 流媒体子组
-  ["com.google.android.youtube", "YouTube"], ["com.netflix.mediaclient", "Netflix"],
-  ["com.zhiliaoapp.musically", "TikTok"], ["com.ss.android.ugc.trill", "TikTok"],
-  ["com.spotify.music", "Spotify"], ["com.disney.disneyplus", "Disney+"],
-  ["tv.twitch.android.app", "Twitch"],
-  ["com.amazon.avod.thirdpartyclient", "其他流媒体"], ["com.hulu.plus", "其他流媒体"],
-  ["com.crunchyroll.crunchyroid", "其他流媒体"],
+  ["com.google.android.youtube", "流媒体"], ["com.netflix.mediaclient", "流媒体"],
+  ["com.zhiliaoapp.musically", "流媒体"], ["com.ss.android.ugc.trill", "流媒体"],
+  ["com.spotify.music", "流媒体"], ["com.disney.disneyplus", "流媒体"],
+  ["tv.twitch.android.app", "流媒体"],
+  ["com.amazon.avod.thirdpartyclient", "流媒体"], ["com.hulu.plus", "流媒体"],
+  ["com.crunchyroll.crunchyroid", "流媒体"],
   // 社交子组（含通话/语音的裸 IP UDP）
-  ["org.telegram.messenger", "Telegram"], ["org.telegram.messenger.web", "Telegram"],
-  ["org.thunderdog.challegram", "Telegram"], ["com.twitter.android", "X"],
-  ["com.discord", "Discord"], ["com.instagram.android", "Instagram"],
-  ["com.instagram.barcelona", "Facebook"], ["com.facebook.katana", "Facebook"],
-  ["com.facebook.lite", "Facebook"], ["com.facebook.orca", "Facebook"],
-  ["com.whatsapp", "WhatsApp"], ["com.whatsapp.w4b", "WhatsApp"],
-  ["com.reddit.frontpage", "其他社交"], ["com.snapchat.android", "其他社交"],
-  ["com.pinterest", "其他社交"], ["com.linkedin.android", "其他社交"],
-  ["org.thoughtcrime.securesms", "其他社交"], ["jp.naver.line.android", "其他社交"],
+  ["org.telegram.messenger", "主代理"], ["org.telegram.messenger.web", "主代理"],
+  ["org.thunderdog.challegram", "主代理"], ["com.twitter.android", "主代理"],
+  ["com.discord", "主代理"], ["com.instagram.android", "主代理"],
+  ["com.instagram.barcelona", "主代理"], ["com.facebook.katana", "主代理"],
+  ["com.facebook.lite", "主代理"], ["com.facebook.orca", "主代理"],
+  ["com.whatsapp", "主代理"], ["com.whatsapp.w4b", "主代理"],
+  ["com.reddit.frontpage", "主代理"], ["com.snapchat.android", "主代理"],
+  ["com.pinterest", "主代理"], ["com.linkedin.android", "主代理"],
+  ["org.thoughtcrime.securesms", "主代理"], ["jp.naver.line.android", "主代理"],
   // 游戏 / 开发
-  ["com.valvesoftware.android.steam.community", "游戏"], ["com.github.android", "开发"],
+  ["com.valvesoftware.android.steam.community", "主代理"], ["com.github.android", "主代理"],
   // 谷歌全家桶（含商店/服务框架，等同全局模式对该应用的效果）
   ["com.android.vending", "谷歌"], ["com.google.android.gms", "谷歌"],
   ["com.google.android.gms.persistent", "谷歌"], ["com.google.android.gms.unstable", "谷歌"],
@@ -771,13 +742,9 @@ function main(params) {
   const dropFields = ["tun", "external-ui", "external-ui-url"];
   // 节点名撞组名/保留名会让配置引用歧义甚至加载失败，撞了就加后缀
   const RESERVED_NAMES = new Set(["DIRECT", "REJECT", "GLOBAL", "PASS", "COMPATIBLE",
-    "主代理", "静态", "国内流量", "地区·家宽", "低倍率节点", "低倍率节点（无）",
-    "高倍率节点", "高倍率节点（无）", "低倍率自动", "低倍率自动（无）",
-    "高倍率自动", "高倍率自动（无）", "家宽节点", "家宽节点（无）",
-    "AI", "流媒体", "游戏", "社交", "开发", "谷歌", "兜底", OTHER_REGION,
-    ...REGIONS.map(r => r[0]), ...REGIONS.map(r => `${r[0]}·家宽`),
-    ...AI_SERVICES.map(x => x.name), ...STREAMING_SERVICES.map(x => x.name),
-    ...SOCIAL_SERVICES.map(x => x.name)]);
+    "主代理", "静态", "国内流量", "AI", "流媒体", "谷歌", "兜底",
+    "家宽节点", "低倍率自动", "高倍率自动", OTHER_REGION,
+    ...REGIONS.map(r => r[0])]);
   const seen = new Map();
   const seenExact = new Set();
   const nodes = [];
@@ -838,13 +805,11 @@ function main(params) {
   };
   // 高倍率：可见策略组（第一项自动选最快，也可手动选具体高倍节点），无节点标（无）
   const premiumNodes = nodes.filter(n => multiplierOf(n.name) > 1 || (/高倍/.test(n.name) && multiplierOf(n.name) >= 1)).map(n => n.name);
-  const premiumName = premiumNodes.length ? "高倍率节点" : "高倍率节点（无）";
-  const premiumAutoName = premiumNodes.length ? "高倍率自动" : "高倍率自动（无）";
+  const premiumAutoName = "高倍率自动";
   const premiumAuto = autoGroup(premiumAutoName, premiumNodes.length ? premiumNodes : ["REJECT"]);
   // 低倍率：可见策略组（第一项自动选最快，也可手动选具体低倍节点），无节点标（无）
   const lowNodes = nodes.filter(n => multiplierOf(n.name) < 1 || (/低倍/.test(n.name) && multiplierOf(n.name) <= 1)).map(n => n.name);
-  const lowName = lowNodes.length ? "低倍率节点" : "低倍率节点（无）";
-  const lowAutoName = lowNodes.length ? "低倍率自动" : "低倍率自动（无）";
+  const lowAutoName = "低倍率自动";
   const lowAuto = autoGroup(lowAutoName, lowNodes.length ? lowNodes : ["REJECT"]);
   const isResidential = n => /家宽|住宅|家庭宽带|residential|(?<![A-Za-z])ISP(?![A-Za-z])/i.test(n);
   const residential = pool("家宽节点", isResidential);
@@ -858,7 +823,9 @@ function main(params) {
     const cheap = all.filter(n => multiplierOf(n) <= 1);
     groups.push(autoGroup(r, cheap.length ? cheap : all));
   }
-  groups.push(premiumAuto, lowAuto, residential);
+  if (premiumNodes.length) groups.push(premiumAuto);
+  if (lowNodes.length) groups.push(lowAuto);
+  if (residential.name === "家宽节点") groups.push(residential);
 
   // 国内节点池：没有就明确标（无），不拿别的组冒充
   const cnNodes = byRegion.get(CN_REGION) || [];
@@ -871,24 +838,12 @@ function main(params) {
   const domesticMembers = ["DIRECT", cnPoolName,
     ...cnNodes.filter(n => n !== CN_REGION && n !== "DIRECT")];
 
-  // 国家×家宽组合池：每个国家只收该国的家宽节点（如「🇺🇸 美国·家宽」），
-  // 只生成有家宽节点的国家，空组合不显示不冒充
-  const homeComboNames = [];
-  for (const r of regionNames) {
-    const hit = byRegion.get(r).filter(n => isResidential(n));
-    if (!hit.length) continue;
-    const comboName = `${r}·家宽`;
-    homeComboNames.push(comboName);
-    groups.push(autoGroup(comboName, hit));
-  }
-
-  // 空池（无）组保留可见标注，但不进可选成员，防误选全流量 REJECT；
+  // 家宽/倍率隐藏池：有节点才进成员，无节点不显示、不拿 REJECT 占位；
   // 「静态」进成员末尾，用户可手动钉具体节点（默认链不变）
   const poolMembers = [
-    ...(homeComboNames.length ? ["地区·家宽"] : []),
-    ...(lowNodes.length ? [lowName] : []),
-    ...(premiumNodes.length ? [premiumName] : []),
     ...(residential.name === "家宽节点" ? [residential.name] : []),
+    ...(lowNodes.length ? [lowAutoName] : []),
+    ...(premiumNodes.length ? [premiumAutoName] : []),
     "静态"
   ];
   const mainMembers = [...regionNames, ...poolMembers];
@@ -897,35 +852,9 @@ function main(params) {
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
   groups.push(selectGroup("静态", nodes.map(n => n.name), ICONS.static, TEST_URL));
   groups.push(selectGroup("国内流量", domesticMembers, ICONS.cn, "https://www.baidu.com/"));
-  // 可见合并组：国家×家宽组合池，只挂一个图标（内部自动最快）；第一项是全部家宽自动池
-  groups.push(selectGroup("地区·家宽", [residential.name, ...homeComboNames], ICONS.regionHome, TEST_URL));
-  // 低倍率可见策略组：自动选最快或手动选具体节点
-  groups.push(selectGroup(lowName,
-    lowNodes.length ? [lowAutoName, ...lowNodes] : ["REJECT"],
-    ICONS.low, TEST_URL));
-  // 高倍率可见策略组：自动选最快或手动选具体节点
-  groups.push(selectGroup(premiumName,
-    premiumNodes.length ? [premiumAutoName, ...premiumNodes] : ["REJECT"],
-    ICONS.premium, TEST_URL));
-  // AI 总组默认跟随主代理；各 AI 子组默认跟随 AI 总组，可单独改地区/低倍/高倍/家宽
+  groups.push(selectGroup(GOOGLE.name, appMembers, GOOGLE.icon, GOOGLE.test));
   groups.push(selectGroup("AI", appMembers, ICONS.ai, "https://chatgpt.com/"));
-  for (const svc of AI_SERVICES) {
-    groups.push(selectGroup(svc.name, ["AI", ...appMembers], svc.icon, svc.test));
-  }
-  // 流媒体总组默认跟随主代理；子组默认跟随流媒体总组，可单独改
   groups.push(selectGroup("流媒体", appMembers, ICONS.streaming, "https://www.netflix.com/"));
-  for (const svc of STREAMING_SERVICES) {
-    groups.push(selectGroup(svc.name, ["流媒体", ...appMembers], svc.icon, svc.test));
-  }
-  groups.push(selectGroup(APPS[0].name, appMembers, APPS[0].icon, APPS[0].test));
-  // 社交总组默认跟随主代理；子组默认跟随社交总组，可单独改
-  groups.push(selectGroup("社交", appMembers, ICONS.social, "https://api.telegram.org/"));
-  for (const svc of SOCIAL_SERVICES) {
-    groups.push(selectGroup(svc.name, ["社交", ...appMembers], svc.icon, svc.test));
-  }
-  groups.push(selectGroup(APPS[1].name, appMembers, APPS[1].icon, APPS[1].test));
-  // 「谷歌」组默认跟随主代理（appMembers 第一项），也可切开发组或单独改地区/节点
-  groups.push(selectGroup(GOOGLE.name, [...appMembers, "开发"], GOOGLE.icon, GOOGLE.test));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
 
   // 规则：局域网直连 → 广告拦截 → 应用分流 → 国内走「国内流量」组（默认直连）→ 其余走兜底
@@ -959,13 +888,13 @@ function main(params) {
     // 出口分散才是之前转圈的根因，已由统一出口+进程规则解决，无需再拦 QUIC
   ];
   for (const svc of AI_SERVICES) {
-    for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${svc.name}`);
+    for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},AI`);
   }
   for (const svc of STREAMING_SERVICES) {
-    for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${svc.name}`);
+    for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},流媒体`);
   }
   for (const svc of SOCIAL_SERVICES) {
-    for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${svc.name}`);
+    for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},主代理`);
   }
   // 谷歌显式规则在 Gemini/YouTube 等具体子域之后、广告规则集之前
   for (const d of GOOGLE.domains) rules.push(`DOMAIN-SUFFIX,${d},${GOOGLE.name}`);
@@ -973,23 +902,19 @@ function main(params) {
   // find-process-mode=strict 才生效
   for (const [pkg, grp] of PROCESS_RULES) rules.push(`PROCESS-NAME,${pkg},${grp}`);
   for (const app of APPS) {
-    for (const d of app.domains) rules.push(`DOMAIN-SUFFIX,${d},${app.name}`);
+    for (const d of app.domains) rules.push(`DOMAIN-SUFFIX,${d},主代理`);
   }
   for (const d of PLATFORM_DOMAINS) rules.push(`DOMAIN-SUFFIX,${d},主代理`);
   rules.push(
     // 域名规则集补漏（应用域名表之外的同类服务），!cn 集不含国内服务
     "RULE-SET,ai-site,AI",
-    "RULE-SET,social-site,社交",
-    "RULE-SET,youtube-site,YouTube",
-    "RULE-SET,telegram-site,Telegram",
-    "RULE-SET,netflix-site,Netflix",
-    "RULE-SET,discord-site,Discord",
-    "RULE-SET,games-site,游戏",
+    "RULE-SET,youtube-site,流媒体",
+    "RULE-SET,netflix-site,流媒体",
     // 直连 IP 流量（表情包/媒体/通话不走域名）：按 IP 段归组，不掉兜底
-    "RULE-SET,telegram-ip,Telegram,no-resolve",
-    "RULE-SET,facebook-ip,Facebook,no-resolve",
-    "RULE-SET,twitter-ip,X,no-resolve",
-    "RULE-SET,netflix-ip,Netflix,no-resolve",
+    "RULE-SET,telegram-ip,主代理,no-resolve",
+    "RULE-SET,facebook-ip,主代理,no-resolve",
+    "RULE-SET,twitter-ip,主代理,no-resolve",
+    "RULE-SET,netflix-ip,流媒体,no-resolve",
     "RULE-SET,google-ip,谷歌,no-resolve",
     "RULE-SET,cn-ip,国内流量,no-resolve",
     // 娱乐/开发大类集已砍：显式域名+noncn 已覆盖，少两个大集省内存/首次加载
@@ -1027,15 +952,11 @@ function main(params) {
       "private-ip": ruleSet("geoip/private.mrs", "ipcidr"),
       "ads": ruleSet("geosite/category-ads-all.mrs", "domain"),
       "ai-site": ruleSet("geosite/category-ai-!cn.mrs", "domain"),
-      "social-site": ruleSet("geosite/category-social-media-!cn.mrs", "domain"),
       "youtube-site": ruleSet("geosite/youtube.mrs", "domain"),
-      "telegram-site": ruleSet("geosite/telegram.mrs", "domain"),
       "telegram-ip": ruleSet("geoip/telegram.mrs", "ipcidr"),
       "facebook-ip": ruleSet("geoip/facebook.mrs", "ipcidr"),
       "twitter-ip": ruleSet("geoip/twitter.mrs", "ipcidr"),
       "netflix-site": ruleSet("geosite/netflix.mrs", "domain"),
-      "discord-site": ruleSet("geosite/discord.mrs", "domain"),
-      "games-site": ruleSet("geosite/category-games-!cn.mrs", "domain"),
       "netflix-ip": ruleSet("geoip/netflix.mrs", "ipcidr"),
       "google-ip": ruleSet("geoip/google.mrs", "ipcidr"),
       "cn-site": ruleSet("geosite/cn.mrs", "domain"),
