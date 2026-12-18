@@ -5,37 +5,39 @@
 // TikTok/Spotify/E-Hentai/Telegram/Meta/X/Discord/GitHub/Microsoft/Apple/Steam/
 // PayPal/兜底（无流媒体/社交/开发/游戏总组，无专属组的服务跟主代理），
 // 低倍率/高倍率/家宽有对应节点时才显示；手动选择优先，
-// 主代理选地区，各服务组默认跟随主代理（可单独钉地区/节点），地区内部自动选最快节点。
+// 主代理选地区；各服务组默认第一项是该服务适合的地区（订阅里有才用，没有才跟主代理），
+// 地区池内部自动选最快、节点不通自动切换；手动改过的选择照样生效（可单独钉地区/节点）。
 // 国内流量默认直连；订阅有国内节点时，可在「国内流量」组切到国内节点（免流用户用）。
 // 垃圾节点屏蔽：信息行/过期/剩余流量/官网广告/无效占位/完全重复自动过滤，不误杀正常节点。
 // 用法：在支持 JS 覆写的客户端中填入本脚本链接，刷新订阅即可。
 
-// 组图标：外部 SVG 链接（完整图案 + 安全边距，深浅界面都清晰）
+// 组图标：外部 SVG 链接（统一 100 画布、图案占约 88% 加大一圈、无框、品牌色，
+// 深浅界面都清晰；?v=2 防客户端图标缓存旧图）
 const ICON_BASE = "https://raw.githubusercontent.com/h962123089-bot/moxing/main/icons";
 const ICONS = {
-  proxy: ICON_BASE + "/proxy.svg",
-  static: ICON_BASE + "/static.svg",
-  cn: ICON_BASE + "/cn.svg",
-  ai: ICON_BASE + "/ai.svg",
-  final: ICON_BASE + "/final.svg",
-  google: ICON_BASE + "/google.svg",
-  youtube: ICON_BASE + "/youtube.svg",
-  netflix: ICON_BASE + "/netflix.svg",
-  tiktok: ICON_BASE + "/tiktok.svg",
-  spotify: ICON_BASE + "/spotify.svg",
-  ehentai: ICON_BASE + "/ehentai.svg",
-  telegram: ICON_BASE + "/telegram.svg",
-  meta: ICON_BASE + "/meta.svg",
-  x: ICON_BASE + "/x.svg",
-  discord: ICON_BASE + "/discord.svg",
-  github: ICON_BASE + "/github.svg",
-  microsoft: ICON_BASE + "/microsoft.svg",
-  apple: ICON_BASE + "/apple.svg",
-  steam: ICON_BASE + "/steam.svg",
-  paypal: ICON_BASE + "/paypal.svg",
-  low: ICON_BASE + "/low.svg",
-  premium: ICON_BASE + "/premium.svg",
-  home: ICON_BASE + "/home.svg",
+  proxy: ICON_BASE + "/proxy.svg?v=2",
+  static: ICON_BASE + "/static.svg?v=2",
+  cn: ICON_BASE + "/cn.svg?v=2",
+  ai: ICON_BASE + "/ai.svg?v=2",
+  final: ICON_BASE + "/final.svg?v=2",
+  google: ICON_BASE + "/google.svg?v=2",
+  youtube: ICON_BASE + "/youtube.svg?v=2",
+  netflix: ICON_BASE + "/netflix.svg?v=2",
+  tiktok: ICON_BASE + "/tiktok.svg?v=2",
+  spotify: ICON_BASE + "/spotify.svg?v=2",
+  ehentai: ICON_BASE + "/ehentai.svg?v=2",
+  telegram: ICON_BASE + "/telegram.svg?v=2",
+  meta: ICON_BASE + "/meta.svg?v=2",
+  x: ICON_BASE + "/x.svg?v=2",
+  discord: ICON_BASE + "/discord.svg?v=2",
+  github: ICON_BASE + "/github.svg?v=2",
+  microsoft: ICON_BASE + "/microsoft.svg?v=2",
+  apple: ICON_BASE + "/apple.svg?v=2",
+  steam: ICON_BASE + "/steam.svg?v=2",
+  paypal: ICON_BASE + "/paypal.svg?v=2",
+  low: ICON_BASE + "/low.svg?v=2",
+  premium: ICON_BASE + "/premium.svg?v=2",
+  home: ICON_BASE + "/home.svg?v=2",
 };
 
 const TEST_URL = "https://www.gstatic.com/generate_204";
@@ -464,7 +466,7 @@ const SOCIAL_SERVICES = [
   ]}
 ];
 
-// 「谷歌」组（默认跟随主代理，可单独选节点）：Google 全家桶统一出口，含商店页面 + 下载 CDN，
+// 「谷歌」组（默认日本等适合地区，可单独选节点）：Google 全家桶统一出口，含商店页面 + 下载 CDN，
 // 下载走 gvt1/gvt2/gvt3、dl.google.com、android.clients.google.com，以及
 // rr---sn-*.xn--ngstr-lra8j.com（Google 缓存下载域名，googlevideo 别名）；
 // 漏一个下载域名就会落到主代理、与谷歌组出口不一致而转圈/安装失败。
@@ -879,27 +881,36 @@ function main(params) {
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
   groups.push(selectGroup("静态", nodes.map(n => n.name), ICONS.static, TEST_URL));
   groups.push(selectGroup("国内流量", domesticMembers, ICONS.cn, "https://www.baidu.com/"));
-  // 服务组（参考成熟脚本粒度）：默认第一项跟随主代理，可单独选地区/家宽/倍率/静态钉节点
+  // 服务组：默认第一项是该服务适合的地区（按偏好顺序取订阅里第一个有的，
+  // 都没有才跟主代理），不再全默认主代理。默认项是地区池（smart/url-test），
+  // 池内自动选最快、节点不通自动切换；手动改过的选择照样生效。
+  // AI 避开香港（ChatGPT/Claude 不支持港区），TikTok 避开香港（SIM/地区限制）
+  const HK = "🇭🇰 香港", TW = "🇹🇼 台湾", JP = "🇯🇵 日本", SG = "🇸🇬 新加坡",
+        US = "🇺🇸 美国", KR = "🇰🇷 韩国", GB = "🇬🇧 英国", DE = "🇩🇪 德国";
   const SERVICE_GROUPS = [
-    [GOOGLE.name, GOOGLE.icon, GOOGLE.test],
-    ["AI", ICONS.ai, "https://chatgpt.com/"],
-    ["YouTube", ICONS.youtube, "https://www.youtube.com/"],
-    ["Netflix", ICONS.netflix, "https://www.netflix.com/"],
-    ["TikTok", ICONS.tiktok, "https://www.tiktok.com/"],
-    ["Spotify", ICONS.spotify, "https://open.spotify.com/"],
-    ["E-Hentai", ICONS.ehentai, "https://e-hentai.org/"],
-    ["Telegram", ICONS.telegram, "https://api.telegram.org/"],
-    ["Meta", ICONS.meta, "https://www.facebook.com/"],
-    ["X", ICONS.x, "https://x.com/"],
-    ["Discord", ICONS.discord, "https://discord.com/"],
-    ["GitHub", ICONS.github, "https://api.github.com/"],
-    ["Microsoft", ICONS.microsoft, "https://www.microsoft.com/"],
-    ["Apple", ICONS.apple, "https://www.apple.com/"],
-    ["Steam", ICONS.steam, "https://store.steampowered.com/"],
-    ["PayPal", ICONS.paypal, "https://www.paypal.com/"]
+    [GOOGLE.name, GOOGLE.icon, GOOGLE.test, [JP, US, TW, HK, SG]],
+    ["AI", ICONS.ai, "https://chatgpt.com/", [US, JP, SG, TW, KR, GB, DE]],
+    ["YouTube", ICONS.youtube, "https://www.youtube.com/", [HK, TW, JP, SG, US]],
+    ["Netflix", ICONS.netflix, "https://www.netflix.com/", [TW, HK, JP, SG, US]],
+    ["TikTok", ICONS.tiktok, "https://www.tiktok.com/", [JP, KR, TW, SG, US]],
+    ["Spotify", ICONS.spotify, "https://open.spotify.com/", [HK, TW, JP, SG, US]],
+    ["E-Hentai", ICONS.ehentai, "https://e-hentai.org/", [JP, TW, HK, SG]],
+    ["Telegram", ICONS.telegram, "https://api.telegram.org/", [SG, HK, JP, TW]],
+    ["Meta", ICONS.meta, "https://www.facebook.com/", [TW, HK, JP, SG, US]],
+    ["X", ICONS.x, "https://x.com/", [JP, TW, HK, SG, US]],
+    ["Discord", ICONS.discord, "https://discord.com/", [HK, JP, SG, TW]],
+    ["GitHub", ICONS.github, "https://api.github.com/", [HK, JP, SG, TW, US]],
+    ["Microsoft", ICONS.microsoft, "https://www.microsoft.com/", [HK, TW, JP, SG]],
+    ["Apple", ICONS.apple, "https://www.apple.com/", [HK, TW, JP, SG, US]],
+    ["Steam", ICONS.steam, "https://store.steampowered.com/", [HK, TW, JP, SG]],
+    ["PayPal", ICONS.paypal, "https://www.paypal.com/", [US, HK, SG, JP]]
   ];
-  for (const [name, icon, test] of SERVICE_GROUPS) {
-    groups.push(selectGroup(name, appMembers, icon, test));
+  for (const [name, icon, test, pref] of SERVICE_GROUPS) {
+    const def = pref.find(r => regionNames.includes(r));
+    const members = def
+      ? [def, "主代理", ...regionNames.filter(r => r !== def), ...poolMembers]
+      : appMembers;
+    groups.push(selectGroup(name, members, icon, test));
   }
   // 倍率/家宽可见组：有对应节点才显示（无节点不占位、不拿 REJECT 冒充），
   // 第一项自动选最快，也可手动选具体节点
