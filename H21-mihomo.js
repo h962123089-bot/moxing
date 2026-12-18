@@ -372,7 +372,7 @@ const JUNK_SERVERS = ["example.com", "example.org", "your-server", "your_server"
 // 服务分流（规则集优先）：每个服务只显式列关键域名（下载 CDN/子域抢占等
 // 规则集容易漏或顺序敏感的），其余靠 MetaCubeX geosite 规则集每天自动更新
 // 覆盖，不再手维护几百条域名表。无专属组的服务（Disney+/Reddit/其他游戏
-// 开发等）走 noncn 规则集归「兜底」（默认跟主代理）。
+// 开发等）落 MATCH 归「兜底」（默认跟主代理）。
 const SERVICE_DOMAINS = [
   ["AI", [
     "openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com",
@@ -523,7 +523,8 @@ function ruleSet(path, behavior) {
     type: "http", behavior, format: "mrs",
     url: `${RULE_BASE}/${path}`,
     path: `./ruleset/${path.replace("/", "-")}`,
-    interval: 86400,
+    interval: 259200, // 3 天更新：规则集变化慢，天天拉 28 个集纯耗流量/电量
+    "etag-support": true, // 未变化不重复下载整个规则集
     proxy: "DIRECT" // 真直连下载：不写 proxy 时内核按规则路由（经兜底代理），首载仍依赖节点
   };
 }
@@ -637,8 +638,8 @@ function multiplierOf(name) {
 function autoGroup(name, members, extra) {
   return Object.assign({
     name, type: "url-test", proxies: members, hidden: true,
-    url: TEST_URL, interval: 600, tolerance: 50, lazy: true,
-    timeout: 5000, "max-failed-times": 3, "expected-status": 200
+    url: TEST_URL, interval: 300, tolerance: 30, lazy: true,
+    timeout: 3000, "max-failed-times": 2, "expected-status": 200
   }, extra || {});
 }
 
@@ -921,8 +922,7 @@ function main(params) {
     "RULE-SET,facebook-site,Meta",
     "RULE-SET,discord-site,Discord",
     "RULE-SET,spotify-site,Spotify",
-    // 娱乐/开发大类集已砍：显式域名+noncn 已覆盖，少两个大集省内存/首次加载
-    "RULE-SET,noncn-site,兜底", // 已知海外域名也归兜底，手动钉兜底才真生效（默认兜底跟主代理）
+    // 娱乐/开发/noncn 大类集已砍：显式域名+MATCH 已覆盖，少大集省内存/首次加载
     "MATCH,兜底",
     // 选中节点不支持 UDP 时内核会继续往后匹配，默认直连会泄漏；明确拒绝
     "NETWORK,UDP,REJECT"
@@ -931,15 +931,15 @@ function main(params) {
   // 顶层只保留脚本生成的键：订阅自带未知/类型错误字段不再透传（0.9.7 会逐个报告）
   const out = {
     mode: "rule",
-    "log-level": "warning", // info 每连接打日志，下载时持续 CPU/IO
+    "log-level": "error", // 只打错误：warning/info 每连接写日志，下载时持续 CPU/IO 抢带宽
     ipv6: true, // 双栈：国内直连与 TG DC 的 IPv6 路径可用，不再强制绕 IPv4
     // TUN 拥塞控制 BBR：高延迟链路上传吞吐明显好于 cubic；VPN 本体仍由
     // 客户端管理，这里只给内核 TUN 栈参数（不支持的栈自动忽略）
-    tun: { enable: true, "congestion-controller": "bbr",
+    tun: { enable: true, stack: "mixed", "congestion-controller": "bbr", // mixed: TCP 系统栈+UDP gVisor，吞吐/延迟最均衡
            "dns-hijack": ["any:53", "tcp://any:53"] },
     "unified-delay": true,
     "tcp-concurrent": true,
-    "keep-alive-interval": 60,
+    "keep-alive-interval": 30, "keep-alive-idle": 30, // 防 NAT 映射过期导致长连接假死重连
     "find-process-mode": "strict",
     profile: { "store-selected": true, "store-fake-ip": true },
     // Play 商店国内域名重定向到国际域名，解决下载转圈（思路源于公开脚本的同类做法）
@@ -958,7 +958,8 @@ function main(params) {
     "rule-providers": {
       "private-site": ruleSet("geosite/private.mrs", "domain"),
       "private-ip": ruleSet("geoip/private.mrs", "ipcidr"),
-      "ads": ruleSet("geosite/category-ads-all.mrs", "domain"),
+      // 精简广告集 category-ads：比 ads-all 小一截，加载/内存更快
+      "ads": ruleSet("geosite/category-ads.mrs", "domain"),
       "ai-site": ruleSet("geosite/category-ai-!cn.mrs", "domain"),
       "youtube-site": ruleSet("geosite/youtube.mrs", "domain"),
       "telegram-ip": ruleSet("geoip/telegram.mrs", "ipcidr"),
@@ -982,8 +983,8 @@ function main(params) {
       "apple-cn": ruleSet("geosite/apple@cn.mrs", "domain"),
       "microsoft-cn": ruleSet("geosite/microsoft@cn.mrs", "domain"),
       "games-cn": ruleSet("geosite/category-games@cn.mrs", "domain"),
-      "cn-ip": ruleSet("geoip/cn.mrs", "ipcidr"),
-      "noncn-site": ruleSet("geosite/geolocation-!cn.mrs", "domain")
+      "cn-ip": ruleSet("geoip/cn.mrs", "ipcidr")
+      // 砍 geolocation-!cn 大集：它和 MATCH 同归兜底，纯属白加载一个最大规则集
     },
     rules,
     dns: {
@@ -1002,12 +1003,11 @@ function main(params) {
         "+.stun.*.*", "+.stun.*.*.*", "+.srv.nintendo.net", "+.stun.playstation.net",
         "+.battlenet.com.cn",
         ...FINANCE_DOMAINS.map(d => "+." + d)],
-      "default-nameserver": ["223.5.5.5", "119.29.29.29"],
-      // 海外域名经主代理明文 DNS 解析（1.1.1.1）：一趟往返出结果，比 DoH
-      // 先 TLS 握手快一截，且经代理不怕污染；DoH 作备用
-      nameserver: ["1.1.1.1#主代理", "https://dns.google/dns-query#主代理"],
-      "proxy-server-nameserver": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT", "https://doh.pub/dns-query#DIRECT"],
-      "direct-nameserver": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT"],
+      "default-nameserver": ["223.5.5.5", "119.29.29.29", "114.114.114.114"],
+      // 海外域名经主代理明文 DNS 双路竞速：一趟往返出结果，经代理不怕污染
+      nameserver: ["1.1.1.1#主代理", "8.8.8.8#主代理"], // 双明文经代理竞速取最快；DoH 要先 TLS 握手，每次解析慢一截，已去掉
+      "proxy-server-nameserver": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT", "114.114.114.114#DIRECT"], // 节点域名纯明文三路竞速，DoH 握手拖慢节点连接
+      "direct-nameserver": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT", "114.114.114.114#DIRECT"],
       "direct-nameserver-follow-policy": true,
       "nameserver-policy": {
         // 国内域名（cn 规则集全量，含 .com 国内站）用国内 DNS 解析拿就近 CDN 真 IP；
