@@ -1,48 +1,12 @@
-// H°21 — Concord 订阅覆写脚本（原创实现，2026-12-17 重写）
-// 适配 FlClash 0.9.7：节点字段类型归一化（字符串型 port/udp/tls 等转回数字/布尔），顶层只保留脚本生成的键，避免新版逐个报告类型错误。
-// 设计（参考成熟脚本的服务分组粒度）：主代理/静态/国内流量 + 谷歌/AI/YouTube/Netflix/
-// TikTok/Spotify/E-Hentai/Telegram/Meta/X/Discord/GitHub/Microsoft/Apple/Steam/
-// PayPal/兜底（无流媒体/社交/开发/游戏总组，无专属组的服务跟主代理），
-// 低倍率/高倍率/家宽有对应节点时才显示；手动选择优先，
-// 主代理选地区；各服务组默认第一项是该服务适合的地区（订阅里有才用，没有才跟主代理），
-// 地区池内部自动选最快、节点不通自动切换；手动改过的选择照样生效（可单独钉地区/节点）。
-// 国内流量默认直连；订阅有国内节点时，可在「国内流量」组切到国内节点（免流用户用）。
-// 垃圾节点屏蔽：信息行/过期/剩余流量/官网广告/无效占位/完全重复自动过滤，不误杀正常节点。
-// 用法：在支持 JS 覆写的客户端中填入本脚本链接，刷新订阅即可。
+// H°21 — Concord 内核订阅覆写脚本（重写版）
+// 原创实现。分组：主代理/静态/国内流量 + 谷歌/AI/YouTube/Netflix/TikTok/Spotify/
+// E-Hentai/Telegram/Meta/X/Discord/GitHub/Microsoft/Apple/Steam/PayPal/兜底，
+// 低倍率/高倍率/家宽有节点才显示。各服务组默认适合地区（订阅里有才用），
+// 地区组第一项自动池（Concord smart / Mihomo url-test），也可手动钉节点；
+// 手动选择永远最外层，不被自动选优覆盖。国内流量默认直连，可切国内节点（免流）。
+// 垃圾节点屏蔽、247 地区识别、银行真 IP 直连、TG 裸 IP 前置、谷歌统一出口。
+// 用法：在支持 JS 覆写的客户端填入本脚本链接，刷新订阅即可。
 
-// 组图标：外部 SVG 链接（统一 100 画布、图案占约 88% 加大一圈、贴近原版品牌造型、无框、品牌色，
-// 深浅界面都清晰；?v=3 防客户端图标缓存旧图）
-const ICON_BASE = "https://raw.githubusercontent.com/h962123089-bot/moxing/main/icons";
-const ICONS = {
-  proxy: ICON_BASE + "/proxy.svg?v=3",
-  static: ICON_BASE + "/static.svg?v=3",
-  cn: ICON_BASE + "/cn.svg?v=3",
-  ai: ICON_BASE + "/ai.svg?v=3",
-  final: ICON_BASE + "/final.svg?v=4",
-  google: ICON_BASE + "/google.svg?v=4",
-  youtube: ICON_BASE + "/youtube.svg?v=3",
-  netflix: ICON_BASE + "/netflix.svg?v=3",
-  tiktok: ICON_BASE + "/tiktok.svg?v=3",
-  spotify: ICON_BASE + "/spotify.svg?v=3",
-  ehentai: ICON_BASE + "/ehentai.svg?v=3",
-  telegram: ICON_BASE + "/telegram.svg?v=3",
-  meta: ICON_BASE + "/meta.svg?v=3",
-  x: ICON_BASE + "/x.svg?v=3",
-  discord: ICON_BASE + "/discord.svg?v=3",
-  github: ICON_BASE + "/github.svg?v=3",
-  microsoft: ICON_BASE + "/microsoft.svg?v=3",
-  apple: ICON_BASE + "/apple.svg?v=3",
-  steam: ICON_BASE + "/steam.svg?v=3",
-  paypal: ICON_BASE + "/paypal.svg?v=3",
-  low: ICON_BASE + "/low.svg?v=3",
-  premium: ICON_BASE + "/premium.svg?v=3",
-  home: ICON_BASE + "/home.svg?v=4",
-};
-
-const TEST_URL = "https://www.apple.com/library/test/success.html";
-
-// 银行/支付：显式走「国内流量」（默认直连）且不用 fake-ip（真 IP），
-// 避免 .com 银行域名掉进兜底代理、或 fake-ip 触发银行风控/网络异常
 const FINANCE_DOMAINS = [
   "icbc.com.cn", "ccb.com", "abchina.com", "bankcomm.com", "boc.cn",
   "psbc.com", "cmbchina.com", "spdb.com.cn", "cib.com.cn", "cebbank.com",
@@ -52,7 +16,6 @@ const FINANCE_DOMAINS = [
   "alipay.com", "tenpay.com", "mybank.cn", "webank.com"
 ];
 
-// 地区识别表：[显示名, 匹配词...]，覆盖全部国家/地区：国旗、中文/英文名、首都与主要城市、机场与地区代码
 const REGIONS = [
   ["🇭🇰 香港", "Hong Kong", "HongKong", "HKG", "HK"],
   ["🇹🇼 台湾", "台灣", "Taiwan", "Taipei", "台北", "臺北", "TPE", "Kaohsiung", "高雄", "KHH", "Taichung", "台中", "臺中", "Tainan", "台南", "臺南", "TW"],
@@ -307,6 +270,7 @@ const CN_REGION = "🇨🇳 中国大陆";
 
 // 垃圾节点屏蔽：只匹配明确的信息行/广告/失效表述，避免误杀
 // 例：「香港不限流量」「日本流量优化」「新加坡更新版」「试用节点」都是正常节点，不会被过滤。
+
 const JUNK_PATTERNS = [
   // 剩余/已用流量、套餐信息
   /剩余\s*(流量|時間|时间)?\s*[:：]?\s*[\d.]+\s*(gb|tb|mb|g|t)\b/i,
@@ -364,14 +328,10 @@ const JUNK_PATTERNS = [
   /^\s*\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?\s*$/, /^\s*[\d.]+\s*(gb|tb|mb)\s*$/i,
   /^\s*(https?:\/\/)?(www\.)?[\w-]+\.(com|net|org|xyz|top|vip|cc|io|me)\s*$/i
 ];
-// 无效占位服务器（订阅模板残留），不是真节点
+
 const JUNK_SERVERS = ["example.com", "example.org", "your-server", "your_server",
   "127.0.0.1", "0.0.0.0", "::1", "localhost"];
 
-// 服务分流（规则集优先）：每个服务只显式列关键域名（下载 CDN/子域抢占等
-// 规则集容易漏或顺序敏感的），其余靠 MetaCubeX geosite 规则集每天自动更新
-// 覆盖，不再手维护几百条域名表。无专属组的服务（Disney+/Reddit/其他游戏
-// 开发等）落 MATCH 归「兜底」（默认跟主代理）。
 const SERVICE_DOMAINS = [
   ["AI", [
     "openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com",
@@ -427,12 +387,7 @@ const SERVICE_DOMAINS = [
   ["PayPal", ["paypal.com", "stripe.com", "wise.com"]]
 ];
 
-// 「谷歌」组（默认日本等适合地区，可单独选节点）：Google 全家桶统一出口，含商店页面 + 下载 CDN，
-// 下载走 gvt1/gvt2/gvt3、dl.google.com、android.clients.google.com，以及
-// rr---sn-*.xn--ngstr-lra8j.com（Google 缓存下载域名，googlevideo 别名）；
-// 漏一个下载域名就会落到主代理、与谷歌组出口不一致而转圈/安装失败。
-// 注：googlevideo.com 本体与 YouTube 共用，仍归 YouTube 组，不抢。
-const GOOGLE = { name: "谷歌", icon: ICONS.google, test: "https://www.google.com/", domains: [
+const GOOGLE = { name: "谷歌", domains: [
   "play.google.com", "play.googleapis.com", "play-fe.googleapis.com",
   "android.clients.google.com", "android.apis.google.com", "android.googleapis.com",
   "gvt1.com", "gvt2.com", "gvt3.com", "gvt1-cn.com", "gvt2-cn.com", "ggpht.com",
@@ -456,10 +411,6 @@ const GOOGLE = { name: "谷歌", icon: ICONS.google, test: "https://www.google.c
   "firebaseio.com", "crashlytics.com", "gvt0.com"
 ]};
 
-// 进程规则（Android 包名）：应用的裸 IP / 未知 CDN / UDP 通话语音不带域名，
-// 域名规则管不到，进程规则把整个应用统一到对应组同一出口（谷歌组修 Play 的同一教训推广）。
-// 排在广告规则集之后：应用内的广告域名先被拦，其余流量再按进程归组，不影响去广告。
-// 桌面端进程名不是包名，这些规则不命中、无副作用。浏览器不收（网页按域名分流）。
 const PROCESS_RULES = [
   // AI 子组
   ["com.openai.chatgpt", "AI"], ["com.anthropic.claude", "AI"],
@@ -513,346 +464,284 @@ const PROCESS_RULES = [
   ["cmb.pb", "国内流量"], ["com.yitong.mbank.psbc", "国内流量"]
 ];
 
-// 规则集（MetaCubeX 公开规则数据，.mrs 二进制格式，每天更新一次）
-// 走 jsDelivr CDN 直连下载：不再经主代理，首次加载不依赖节点存活，
-// 也避免 raw.githubusercontent.com 直连不稳（成熟脚本的通用做法）
+// ================= H°21 重写版核心 =================
+// 架构：服务注册表单一数据源（组/域名/进程/规则集/默认地区同表），
+// 节点管线（深拷贝→类型归一化→协议校验→去重→改名→元数据），
+// 规则编译分阶段（私有/TG裸IP/系统/银行/广告/国内/IP集/显式域名/域名集/进程/兜底）。
+// 进程规则后置：域名/IP 已命中的连接不触发进程查询（strict 延迟查询），
+// 只有未知域名/裸 IP 才查进程归组，这是与旧版最大的速度差之一。
+const CORE = "concord"; // concord | mihomo
+const ICON_BASE = "https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@main/icons";
+const icon = n => `${ICON_BASE}/${n}.svg?v=5`;
+const ICONS = { proxy: icon("proxy"), static: icon("static"), cn: icon("cn"),
+  ai: icon("ai"), final: icon("final"), google: icon("google"),
+  youtube: icon("youtube"), netflix: icon("netflix"), tiktok: icon("tiktok"),
+  spotify: icon("spotify"), ehentai: icon("ehentai"), telegram: icon("telegram"),
+  meta: icon("meta"), x: icon("x"), discord: icon("discord"), github: icon("github"),
+  microsoft: icon("microsoft"), apple: icon("apple"), steam: icon("steam"),
+  paypal: icon("paypal"), low: icon("low"), premium: icon("premium"), home: icon("home") };
+const TEST_URL = "https://www.apple.com/library/test/success.html";
+const HK = "🇭🇰 香港", TW = "🇹🇼 台湾", JP = "🇯🇵 日本", SG = "🇸🇬 新加坡",
+      US = "🇺🇸 美国", KR = "🇰🇷 韩国", GB = "🇬🇧 英国", DE = "🇩🇪 德国";
+const DOMAIN_MAP = new Map(SERVICE_DOMAINS);
+// 服务注册表：[组名, 图标, 测速, 默认地区偏好, 域名规则集, IP规则集]
+const SERVICES = [
+  ["谷歌", ICONS.google, "https://www.google.com/", [HK, JP, TW, SG, US], "google-site", "google-ip"],
+  ["AI", ICONS.ai, "https://chatgpt.com/", [JP, SG, TW, KR, US, GB, DE], "ai-site", null],
+  ["YouTube", ICONS.youtube, "https://www.youtube.com/", [HK, TW, JP, SG, US], "youtube-site", null],
+  ["Netflix", ICONS.netflix, "https://www.netflix.com/", [TW, HK, JP, SG, US], "netflix-site", "netflix-ip"],
+  ["TikTok", ICONS.tiktok, "https://www.tiktok.com/", [JP, KR, TW, SG, US], "tiktok-site", null],
+  ["Spotify", ICONS.spotify, "https://open.spotify.com/", [HK, TW, JP, SG, US], "spotify-site", null],
+  ["E-Hentai", ICONS.ehentai, "https://e-hentai.org/", [JP, TW, HK, SG], null, null],
+  ["Telegram", ICONS.telegram, "https://api.telegram.org/", [HK, SG, JP, TW], "telegram-site", "telegram-ip"],
+  ["Meta", ICONS.meta, "https://www.facebook.com/", [HK, TW, JP, SG, US], "facebook-site", "facebook-ip"],
+  ["X", ICONS.x, "https://x.com/", [HK, JP, TW, SG, US], "twitter-site", "twitter-ip"],
+  ["Discord", ICONS.discord, "https://discord.com/", [HK, JP, SG, TW], "discord-site", null],
+  ["GitHub", ICONS.github, "https://api.github.com/", [HK, JP, SG, TW, US], "github-site", null],
+  ["Microsoft", ICONS.microsoft, "https://www.microsoft.com/", [HK, TW, JP, SG], "microsoft-site", null],
+  ["Apple", ICONS.apple, "https://www.apple.com/", [HK, TW, JP, SG, US], "apple-site", null],
+  ["Steam", ICONS.steam, "https://store.steampowered.com/", [HK, TW, JP, SG], "steam-site", null],
+  ["PayPal", ICONS.paypal, "https://www.paypal.com/", [US, HK, SG, JP], null, null]
+];
 const RULE_BASE = "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo";
-function ruleSet(path, behavior) {
-  return {
-    type: "http", behavior, format: "mrs",
-    url: `${RULE_BASE}/${path}`,
-    path: `./ruleset/${path.replace("/", "-")}`,
-    interval: 259200, // 3 天更新：规则集变化慢，天天拉 28 个集纯耗流量/电量
-    "etag-support": true, // 未变化不重复下载整个规则集
-    proxy: "DIRECT" // 真直连下载：不写 proxy 时内核按规则路由（经兜底代理），首载仍依赖节点
-  };
-}
-
-function isJunkNode(node) {
-  const name = String(node.name || "").trim();
-  if (!name) return true;
-  // 名字里没有任何文字/数字（纯符号表情占位）
-  if (!/[0-9A-Za-z\u4e00-\u9fff]/.test(name)) return true;
-  if (JUNK_PATTERNS.some(re => re.test(name))) return true;
-  // 结构无效：缺类型/服务器/端口，或占位服务器、直连/拒绝伪节点
-  const type = String(node.type || "").toLowerCase();
-  if (!type || type === "direct" || type === "reject" || type === "dns") return true;
-  const server = String(node.server || "").trim().toLowerCase();
-  if (!server || JUNK_SERVERS.includes(server)) return true;
-  const port = Number(node.port);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return true;
-  return false;
-}
-
-// 地区匹配预编译：国旗 / 地区代码 / 名称城市别名分开匹配，避免逐节点重复编译正则。
-// 英文别名要求词边界（Niger 不误伤 Nigeria、Mali 不误伤 Somalia、America 不误伤 American Samoa）；
-// 地区代码要求独立出现，CN 后不能跟数字，避免 CN2 线路误判国内。
-const FLAG_TO_REGION = new Map();
-const CODE_TO_REGION = new Map();
-const WORD_MATCHERS = [];
-REGIONS.forEach(([label, ...words], regionIndex) => {
-  FLAG_TO_REGION.set(label.split(" ")[0], label);
-  // 显示名本身也是匹配词（如「香港」「文莱」「斯洛伐克」节点名）
-  const labelName = label.split(" ").slice(1).join(" ");
-  WORD_MATCHERS.push([labelName.toLowerCase(), label, labelName.length, labelName[0].toLowerCase()]);
-  for (const w of words) {
-    if (/^[A-Z]{2,3}$/.test(w)) {
-      if (!CODE_TO_REGION.has(w)) CODE_TO_REGION.set(w, [regionIndex, label]);
-    } else if (/^[\x00-\x7F]+$/.test(w)) {
-      const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      WORD_MATCHERS.push([new RegExp(`(?<![A-Za-z])${escaped}(?![A-Za-z])`, "i"), label, w.length, w[0].toLowerCase()]);
-    } else {
-      WORD_MATCHERS.push([w.toLowerCase(), label, w.length, w[0].toLowerCase()]);
-    }
-  }
+const ruleSet = (path, behavior) => ({
+  type: "http", behavior, format: "mrs",
+  url: `${RULE_BASE}/${path}`,
+  path: `./ruleset/${path.replace(/\//g, "-")}`,
+  interval: 86400, "etag-support": true, proxy: "DIRECT"
 });
-// 长别名优先：Papua New Guinea 不被 Guinea 抢、内蒙古不被蒙古抢、南苏丹不被苏丹抢
-WORD_MATCHERS.sort((a, b) => b[2] - a[2]);
 
-const REGION_CACHE = new Map();
-function regionOf(name) {
-  if (REGION_CACHE.has(name)) return REGION_CACHE.get(name);
-  const result = regionOfUncached(name);
-  REGION_CACHE.set(name, result);
-  return result;
-}
-function regionOfUncached(name) {
-  // 只有国旗表情、没有国家文字的节点名（如「🇰🇷 01 | 1x」）也要认
-  let flagHit = null;
-  for (const [flag, label] of FLAG_TO_REGION) {
-    const idx = name.indexOf(flag);
-    if (idx >= 0 && (!flagHit || idx < flagHit[0])) flagHit = [idx, label];
-  }
-  // 国旗只作兜底：文字地区名与国旗冲突时以文字为准（双线/入口落地名防归错）
-  // 地区/机场代码：大写可独立出现；小写须贴分隔符或数字（如 hk-01、jp_tokyo），
-  // 避免把英文单词 in/us/it/no 误判成国家代码
-  let codeHit = null;
-  const tokenRe = /(?<![A-Za-z])([A-Za-z]{2,3})(?![A-Za-z])/g;
-  let m;
-  while ((m = tokenRe.exec(name)) !== null) {
-    const token = m[1];
-    const hit = CODE_TO_REGION.get(token.toUpperCase());
-    if (!hit) continue;
-    if (token !== token.toUpperCase()) {
-      const before = name[m.index - 1] || "";
-      const after = name[m.index + token.length] || "";
-      const common = ["in","us","it","be","at","is","am","do","me","so","to","no","or","an","as","by","go","he","if","my","of","oh","on","up","we"];
-      if (common.includes(token.toLowerCase()) &&
-          !/[-_/|[\]()（）·:]/.test(before) && !/[-_/|[\]()（）·:0-9]/.test(after)) continue;
-    }
-    if (token.toUpperCase() === "CN" && /[0-9]/.test(name[m.index + token.length] || "")) continue;
-    if (!codeHit) codeHit = hit; // 代码按名字中先出现者为准
-  }
-  // 名称/城市别名按地区表顺序命中；具体名称在表内排在泛称之前
-  let wordHit = null;
-  const lower = name.toLowerCase();
-  const hasAscii = /[A-Za-z]/.test(name);
-  for (const [matcher, label, , firstChar] of WORD_MATCHERS) {
-    if (firstChar && !lower.includes(firstChar)) continue;
-    if (matcher instanceof RegExp && !hasAscii) continue;
-    const ok = matcher instanceof RegExp ? matcher.test(name) : lower.includes(matcher);
-    if (ok) { wordHit = label; break; }
-  }
-  // 代码与名称冲突时以名称为准（如「JP-香港专线」是香港节点、CN2-香港不算国内）；
-  // 但名称只命中中国大陆泛称而代码指向港澳台时，港澳台优先
-  if (wordHit && codeHit && wordHit !== codeHit[1]) {
-    if (wordHit === CN_REGION && ["🇭🇰 香港", "🇹🇼 台湾", "🇲🇴 澳门"].includes(codeHit[1])) return codeHit[1];
-    return wordHit;
-  }
-  return wordHit || (codeHit && codeHit[1]) || (flagHit && flagHit[1]) || OTHER_REGION;
-}
-
-
-// 倍率解析：0.5x / 1x / 2倍 / 倍率2 / x2；没标注按 1 倍
-function multiplierOf(name) {
-  let m = name.match(/倍率\s*[:：]?\s*(\d+(?:\.\d+)?)/);
-  if (!m) m = name.match(/(?:^|[\s|\-_/[(（·])[x×](\d+(?:\.\d+)?)(?![\d.a-zA-Z])/i);
-  if (!m) m = name.match(/(?:^|[\s|\-_/[(（·\u4e00-\u9fff])(\d+(?:\.\d+)?)\s*(?:x|倍(?!速))(?![a-z])/i);
-  const v = m ? parseFloat(m[1]) : 1;
-  return Number.isFinite(v) && v > 0 ? v : 1;
-}
-
-// 地区池用 url-test 不用 smart：smart 按域名/IP 分散选点，TG 上传等多连接
-// 会被拆到不同节点、出口不一致而慢；url-test 全池同一最快节点，上传稳定。
-// 测速地址用 Apple 成功页（就近 CDN），比 gstatic 更贴近实际延迟
-function autoGroup(name, members, extra) {
-  return Object.assign({
-    name, type: "url-test", proxies: members, hidden: true,
-    url: TEST_URL, interval: 300, tolerance: 30, lazy: true,
-    timeout: 3000, "max-failed-times": 2, "expected-status": 200
-  }, extra || {});
-}
-
-function selectGroup(name, members, icon, test) {
-  const g = { name, type: "select", proxies: members, icon };
-  // 只留测速地址供手动测速，不设 interval：select 组设了 interval 会周期性
-  // 健康检查全部成员，几十个子组叠加耗电耗流量；自动选优只在地区池里做
-  if (test) g.url = test;
-  return g;
-}
-
-
-// 节点字段类型归一化：有些订阅把 port/udp/tls 写成字符串，0.9.7 起会逐个报告类型错误
-const NODE_BOOL_FIELDS = ["udp", "tls", "skip-cert-verify", "tfo", "mptcp",
-  "udp-over-tcp", "fast-open", "reuse", "insecure"];
-const NODE_NUM_FIELDS = ["alterId", "routing-mark", "heartbeat-interval"];
-function normalizeNode(node) {
-  const walk = value => {
-    if (Array.isArray(value)) { value.forEach(walk); return; }
-    if (!value || typeof value !== "object") return;
-    for (const [k, v] of Object.entries(value)) {
-      if (typeof v === "string" && NODE_BOOL_FIELDS.includes(k)) {
-        const t = v.trim().toLowerCase();
-        if (t === "true") value[k] = true;
-        else if (t === "false") value[k] = false;
-      } else if (typeof v === "string" && NODE_NUM_FIELDS.includes(k) &&
-                 v.trim() !== "" && Number.isFinite(Number(v))) {
-        value[k] = Number(v);
-      } else {
-        walk(v);
-      }
+// ---------- 节点管线 ----------
+const BOOL_FIELDS = new Set(["udp","tls","skip-cert-verify","tfo","mptcp","udp-over-tcp","fast-open","reuse","insecure","disable-sni","reduce-rtt"]);
+const NUM_FIELDS = new Set(["port","alterId","routing-mark","heartbeat-interval","mtu","up","down","hop-interval","recv-window","send-window"]);
+function normalizeNode(raw) {
+  const node = JSON.parse(JSON.stringify(raw));
+  const walk = v => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== "object") return;
+    for (const [k, val] of Object.entries(v)) {
+      if (typeof val === "string" && BOOL_FIELDS.has(k)) {
+        const t = val.trim().toLowerCase();
+        if (t === "true") v[k] = true; else if (t === "false") v[k] = false;
+      } else if (typeof val === "string" && NUM_FIELDS.has(k) && val.trim() !== "" && Number.isFinite(Number(val))) {
+        v[k] = Number(val);
+      } else walk(val);
     }
   };
   walk(node);
+  node.name = String(node.name || "").replace(/[\u200b-\u200f\ufeff\u00ad]/g, "").replace(/\s+/g, " ").trim();
+  node.type = String(node.type || "").trim().toLowerCase();
+  node.server = String(node.server || "").trim();
   node.port = Number(node.port);
-  if (node.server != null) node.server = String(node.server).trim();
-  if (node.type != null) node.type = String(node.type).trim().toLowerCase();
+  for (const f of ["tun","external-ui","external-ui-url","mixed-port","external-controller"]) delete node[f];
   return node;
 }
+const REQUIRED = {
+  ss: ["cipher","password"], ssr: ["cipher","password","protocol","obfs"],
+  vmess: ["uuid"], vless: ["uuid"], trojan: ["password"],
+  hysteria: [], hysteria2: ["password"], tuic: ["uuid","password"],
+  anytls: ["password"], snell: ["psk"], mieru: ["password"],
+  wireguard: ["private-key"], ssh: ["username"]
+};
+function isUsableNode(n) {
+  if (!n.name || !n.type || ["direct","reject","dns","pass","compatible"].includes(n.type)) return false;
+  if (!n.server || JUNK_SERVERS.includes(n.server.toLowerCase())) return false;
+  if (!Number.isInteger(n.port) || n.port < 1 || n.port > 65535) return false;
+  if (!/[0-9A-Za-z\u4e00-\u9fff]/.test(n.name)) return false;
+  if (JUNK_PATTERNS.some(re => re.test(n.name))) return false;
+  const req = REQUIRED[n.type];
+  if (req && req.some(f => n[f] === undefined || n[f] === null || String(n[f]).trim() === "")) {
+    if (!(n.type === "hysteria" && (n["auth-str"] || n.password))) return false;
+    if (n.type !== "hysteria") return false;
+  }
+  if (n.type === "wireguard" && !n["public-key"] && !Array.isArray(n.peers)) return false;
+  return true;
+}
+function udpScore(n) {
+  if (n.udp === false || n.type === "http") return 0;
+  if (n.udp === true) return 2;
+  if (["hysteria","hysteria2","tuic","wireguard","anytls","vless","vmess","trojan"].includes(n.type)) return 2;
+  return 1; // ss/socks5/snell 等未标注：可能支持，不误杀
+}
+const canonical = v => Array.isArray(v) ? v.map(canonical)
+  : (v && typeof v === "object")
+    ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v;
+
+// ---------- 地区识别（首字分桶 + 长别名优先 + 缓存） ----------
+const FLAG_TO_REGION = new Map(), CODE_TO_REGION = new Map(), BUCKETS = new Map();
+for (const [label, ...words] of REGIONS) {
+  FLAG_TO_REGION.set(label.split(" ")[0], label);
+  const labelName = label.split(" ").slice(1).join(" ");
+  const add = (matcher, len, first) => {
+    if (!BUCKETS.has(first)) BUCKETS.set(first, []);
+    BUCKETS.get(first).push([matcher, label, len]);
+  };
+  add(labelName.toLowerCase(), labelName.length, labelName[0].toLowerCase());
+  for (const w of words) {
+    if (/^[A-Z]{2,3}$/.test(w)) { if (!CODE_TO_REGION.has(w)) CODE_TO_REGION.set(w, label); }
+    else if (/^[\x00-\x7F]+$/.test(w)) {
+      const esc = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      add(new RegExp(`(?<![A-Za-z])${esc}(?![A-Za-z])`, "i"), w.length, w[0].toLowerCase());
+    } else add(w.toLowerCase(), w.length, w[0].toLowerCase());
+  }
+}
+for (const b of BUCKETS.values()) b.sort((a, c) => c[2] - a[2]);
+const regionCache = new Map();
+function regionOf(name) {
+  if (regionCache.has(name)) return regionCache.get(name);
+  const lower = name.toLowerCase();
+  let flagHit = null;
+  for (const m of name.matchAll(/[\u{1F1E6}-\u{1F1FF}]{2}/gu)) {
+    const hit = FLAG_TO_REGION.get(m[0]);
+    if (hit && (!flagHit || m.index < flagHit[0])) flagHit = [m.index, hit];
+  }
+  let codeHit = null;
+  for (const m of name.matchAll(/(?<![A-Za-z])([A-Za-z]{2,3})(?![A-Za-z])/g)) {
+    const hit = CODE_TO_REGION.get(m[1].toUpperCase());
+    if (!hit) continue;
+    if (m[1] !== m[1].toUpperCase()) {
+      const before = name[m.index - 1] || "", after = name[m.index + m[1].length] || "";
+      const common = ["in","us","it","be","at","is","am","do","me","so","to","no","or","an","as","by","go","he","if","my","of","oh","on","up","we"];
+      if (common.includes(m[1].toLowerCase()) && !/[-_/|[\]()（）·:]/.test(before) && !/[-_/|[\]()（）·:0-9]/.test(after)) continue;
+    }
+    if (m[1].toUpperCase() === "CN" && /[0-9]/.test(name[m.index + m[1].length] || "")) continue;
+    if (!codeHit) codeHit = hit;
+  }
+  const candidates = [];
+  for (const ch of new Set(lower)) { const b = BUCKETS.get(ch); if (b) candidates.push(...b); }
+  candidates.sort((a, c) => c[2] - a[2]);
+  let wordHit = null;
+  for (const [matcher, label] of candidates) {
+    if (matcher instanceof RegExp ? matcher.test(name) : lower.includes(matcher)) { wordHit = label; break; }
+  }
+  let result;
+  if (wordHit && codeHit && wordHit !== codeHit) {
+    result = (wordHit === CN_REGION && [HK, TW, "🇲🇴 澳门"].includes(codeHit)) ? codeHit : wordHit;
+  } else result = wordHit || codeHit || (flagHit && flagHit[1]) || OTHER_REGION;
+  regionCache.set(name, result);
+  return result;
+}
+function multiplierOf(name) {
+  let m = name.match(/倍率\s*[:：]?\s*(\d+(?:\.\d+)?)/)
+       || name.match(/(?:^|[\s|\-_/[(（·])[x×](\d+(?:\.\d+)?)(?![\d.a-zA-Z])/i)
+       || name.match(/(?:^|[\s|\-_/[(（·\u4e00-\u9fff])(\d+(?:\.\d+)?)\s*(?:x|倍(?!速))(?![a-z])/i);
+  const v = m ? parseFloat(m[1]) : 1;
+  return Number.isFinite(v) && v > 0 ? v : 1;
+}
+const isResidentialName = n => /家宽|住宅|家庭宽带|原生\s*IP|residential|(?<![A-Za-z])ISP(?![A-Za-z])/i.test(n);
+
+// ---------- 组工厂 ----------
+// Concord 用原生 smart 池（按延迟/历史/失败重拨选点，policy-priority 给家宽/专线加权）；
+// Mihomo 无 smart，用 url-test 等价。手动 select 永远在最外层，用户选择不被自动覆盖。
+function autoPool(name, members) {
+  const g = { name, type: CORE === "concord" ? "smart" : "url-test", proxies: members,
+    hidden: true, url: TEST_URL, interval: 600, tolerance: 50, lazy: true,
+    timeout: 5000, "max-failed-times": 3, "expected-status": 200,
+    "empty-fallback": "REJECT", "exclude-type": "DIRECT" };
+  if (CORE === "concord") g["policy-priority"] = "家宽|住宅|原生|ISP:1.2;专线|IEPL|IPLC:1.15;试用|免费:0.7";
+  return g;
+}
+const selectGroup = (name, members, ic, test, hidden) => {
+  const g = { name, type: "select", proxies: [...new Set(members)], icon: ic };
+  if (test) g.url = test;
+  if (hidden) g.hidden = true;
+  return g;
+};
 
 function main(params) {
   if (!params || !Array.isArray(params.proxies) || params.proxies.length === 0) {
     throw new Error("H°21: 订阅里没有可用节点（需要平铺 proxies 格式）");
   }
-
-  // 清理节点：屏蔽垃圾节点（信息行/广告/失效/无效占位/完全重复）、重名加序号、剔除不支持字段
-  const dropFields = ["tun", "external-ui", "external-ui-url"];
-  // 节点名撞组名/保留名会让配置引用歧义甚至加载失败，撞了就加后缀
-  const RESERVED_NAMES = new Set(["DIRECT", "REJECT", "GLOBAL", "PASS", "COMPATIBLE",
-    "主代理", "静态", "国内流量", "AI", "谷歌", "兜底",
-    "YouTube", "Netflix", "TikTok", "Spotify", "E-Hentai", "Telegram", "Meta",
-    "X", "Discord", "GitHub", "Microsoft", "Apple", "Steam",
-    "PayPal", "自动选择",
-    "家宽节点", "家宽自动", "低倍率节点", "高倍率节点", "低倍率自动", "高倍率自动", OTHER_REGION,
-    ...REGIONS.map(r => r[0])]);
-  const seen = new Map();
-  const seenExact = new Set();
-  const nodes = [];
+  const RESERVED = new Set(["DIRECT","REJECT","REJECT-DROP","GLOBAL","PASS","COMPATIBLE",
+    "主代理","静态","国内流量","兜底","自动选择","家宽节点","家宽自动","低倍率节点","高倍率节点",
+    "低倍率自动","高倍率自动", OTHER_REGION, ...SERVICES.map(s => s[0]), ...REGIONS.map(r => r[0])]);
+  const nodes = [], meta = new Map(), seenExact = new Set(), usedNames = new Set(), rename = new Map();
   for (const raw of params.proxies) {
-    if (!raw || isJunkNode(raw)) continue;
-    // 完全重复（整节点内容相同）只留一个；同名同址但凭证不同是不同节点，不误杀
-    const stable = v => Array.isArray(v) ? v.map(stable)
-      : (v && typeof v === "object")
-        ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])])) : v;
-    const exactKey = JSON.stringify(stable(raw));
-    if (seenExact.has(exactKey)) continue;
-    seenExact.add(exactKey);
-    const node = normalizeNode(Object.assign({}, raw));
-    for (const f of dropFields) delete node[f];
-    let name = String(node.name).replace(/[\u200b-\u200f\ufeff\u00ad]/g, "").trim(); // 剥零宽字符，防打断地区/倍率识别
-    if (RESERVED_NAMES.has(name)) name = `${name} 节点`;
-    if (seen.has(name)) {
-      let i = (seen.get(name) || 1) + 1;
-      while (seen.has(`${name} #${i}`)) i++;
-      seen.set(name, i);
-      name = `${name} #${i}`;
-    }
-    seen.set(name, seen.get(name) || 1);
-    node.name = name;
+    if (!raw || typeof raw !== "object") continue;
+    const node = normalizeNode(raw);
+    if (!isUsableNode(node)) continue;
+    const exact = JSON.stringify(canonical(node));
+    if (seenExact.has(exact)) continue;
+    seenExact.add(exact);
+    const origName = node.name;
+    let name = RESERVED.has(origName) ? `${origName} 节点` : origName;
+    if (usedNames.has(name)) { let i = 2; while (usedNames.has(`${name} #${i}`)) i++; name = `${name} #${i}`; }
+    usedNames.add(name); node.name = name;
+    if (!rename.has(origName)) rename.set(origName, name);
     nodes.push(node);
+    meta.set(name, { region: regionOf(name), mult: multiplierOf(name),
+      residential: isResidentialName(name), udp: udpScore(node) });
   }
-  if (nodes.length === 0) throw new Error("H°21: 过滤后没有可用节点");
-  // dialer-proxy 指向已被过滤/改名的节点会让配置加载失败，失效引用直接去掉
-  const nodeNames = new Set(nodes.map(n => n.name));
+  if (!nodes.length) throw new Error("H°21: 过滤后没有可用节点");
   for (const n of nodes) {
-    if (n["dialer-proxy"] && !nodeNames.has(n["dialer-proxy"])) delete n["dialer-proxy"];
+    const d = n["dialer-proxy"];
+    if (d) { const t = rename.get(d); if (t && t !== n.name) n["dialer-proxy"] = t; else delete n["dialer-proxy"]; }
   }
-
-  // 按地区归组
+  const names = nodes.map(n => n.name);
   const byRegion = new Map();
-  for (const node of nodes) {
-    const r = regionOf(node.name);
+  for (const n of nodes) {
+    const r = meta.get(n.name).region;
     if (!byRegion.has(r)) byRegion.set(r, []);
-    byRegion.get(r).push(node.name);
+    byRegion.get(r).push(n.name);
   }
-  // 主代理默认第一项不能取决于订阅第一个节点：常用地区优先，中国大陆/其他地区沉底
-  const REGION_PREF = ["🇭🇰 香港", "🇹🇼 台湾", "🇯🇵 日本", "🇸🇬 新加坡", "🇺🇸 美国", "🇰🇷 韩国", "🇬🇧 英国", "🇩🇪 德国", "🇫🇷 法国", "🇨🇦 加拿大", "🇦🇺 澳大利亚"];
-  const regionRank = r => {
-    const i = REGION_PREF.indexOf(r);
-    if (i >= 0) return i;
-    if (r === CN_REGION) return 900;
-    if (r === OTHER_REGION) return 999;
-    return 100;
+  const REGION_PREF = [HK, TW, JP, SG, US, KR, GB, DE, "🇫🇷 法国", "🇨🇦 加拿大", "🇦🇺 澳大利亚"];
+  const rank = r => { const i = REGION_PREF.indexOf(r);
+    return i >= 0 ? i : r === CN_REGION ? 900 : r === OTHER_REGION ? 999 : 100; };
+  const regionNames = [...byRegion.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  // 自动池成员筛选：排除高倍率（防烧流量）与明确不支持 UDP 的节点（TG/QUIC 不掉线），
+  // 筛完为空则回退全量，绝不留空池
+  const poolMembers = list => {
+    const cheap = list.filter(n => meta.get(n).mult <= 1);
+    const base = cheap.length ? cheap : list;
+    const udpOk = base.filter(n => meta.get(n).udp > 0);
+    return udpOk.length ? udpOk : base;
   };
-  const regionNames = [...byRegion.keys()].sort((a, b) => regionRank(a) - regionRank(b));
-
-  // 特殊节点池：高倍率 / 家宽，没有就明确标（无），不拿别的组冒充
-  const pool = (label, test) => {
-    const hit = nodes.filter(n => test(n.name)).map(n => n.name);
-    return hit.length
-      ? autoGroup(label, hit)
-      : autoGroup(`${label}（无）`, ["REJECT"]);
-  };
-  // 高倍率：可见策略组（第一项自动选最快，也可手动选具体高倍节点），无节点标（无）
-  const premiumNodes = nodes.filter(n => multiplierOf(n.name) > 1 || (/高倍/.test(n.name) && multiplierOf(n.name) >= 1)).map(n => n.name);
-  const premiumAutoName = "高倍率自动";
-  const premiumAuto = autoGroup(premiumAutoName, premiumNodes.length ? premiumNodes : ["REJECT"]);
-  // 低倍率：可见策略组（第一项自动选最快，也可手动选具体低倍节点），无节点标（无）
-  const lowNodes = nodes.filter(n => multiplierOf(n.name) < 1 || (/低倍/.test(n.name) && multiplierOf(n.name) <= 1)).map(n => n.name);
-  const lowAutoName = "低倍率自动";
-  const lowAuto = autoGroup(lowAutoName, lowNodes.length ? lowNodes : ["REJECT"]);
-  const isResidential = n => /家宽|住宅|家庭宽带|residential|(?<![A-Za-z])ISP(?![A-Za-z])/i.test(n);
-  const residentialNodes = nodes.filter(n => isResidential(n.name)).map(n => n.name);
-  const residentialAutoName = "家宽自动";
-
   const groups = [];
-  // 地区组（隐藏，内部自动选最快）
+  // 地区组：select 外壳（可手动钉节点），第一项自动池（Concord smart / Mihomo url-test）
   for (const r of regionNames) {
-    // 地区池自动选优排除高倍率节点（仍可在高倍率组/静态手动选），防自动选到贵节点烧流量；
-    // 该地区全是高倍率时保留全部，不留空池
-    const all = byRegion.get(r);
-    const cheap = all.filter(n => multiplierOf(n) <= 1);
-    groups.push(autoGroup(r, cheap.length ? cheap : all));
+    const all = byRegion.get(r), autoName = `${r}·自动`;
+    groups.push(autoPool(autoName, poolMembers(all)));
+    groups.push(selectGroup(r, [autoName, ...all], icon("proxy"), TEST_URL, true));
   }
-  if (premiumNodes.length) groups.push(premiumAuto);
-  if (lowNodes.length) groups.push(lowAuto);
-  if (residentialNodes.length) groups.push(autoGroup(residentialAutoName, residentialNodes));
-  // 自动选择（隐藏池）：海外非高倍节点里自动选最快，作为主代理/服务组的可选项；
-  // 手动选了它才生效，不覆盖用户选的地区
-  const autoPool = nodes.filter(n => regionOf(n.name) !== CN_REGION && multiplierOf(n.name) <= 1).map(n => n.name);
-  groups.push(autoGroup("自动选择", autoPool.length ? autoPool : nodes.map(n => n.name)));
-
-  // 国内节点池：没有就明确标（无），不拿别的组冒充
-  const cnNodes = byRegion.get(CN_REGION) || [];
-  let cnPoolName = CN_REGION;
-  if (cnNodes.length === 0) {
-    cnPoolName = `${CN_REGION}（无）`;
-    groups.push(autoGroup(cnPoolName, ["REJECT"]));
-  }
-  // 国内流量：默认直连（第一项），免流用户可切到国内地区组或某个具体国内节点
-  const domesticMembers = ["DIRECT", cnPoolName,
-    ...cnNodes.filter(n => n !== CN_REGION && n !== "DIRECT")];
-
-  // 家宽/倍率隐藏池：有节点才进成员，无节点不显示、不拿 REJECT 占位；
-  // 「静态」进成员末尾，用户可手动钉具体节点（默认链不变）
-  const poolMembers = [
-    "自动选择",
+  const lowNodes = names.filter(n => meta.get(n).mult < 1 || (/低倍/.test(n) && meta.get(n).mult <= 1));
+  const premiumNodes = names.filter(n => meta.get(n).mult > 1 || (/高倍/.test(n) && meta.get(n).mult >= 1));
+  const residentialNodes = names.filter(n => meta.get(n).residential);
+  if (lowNodes.length) groups.push(autoPool("低倍率自动", poolMembers(lowNodes)));
+  if (premiumNodes.length) groups.push(autoPool("高倍率自动", premiumNodes));
+  if (residentialNodes.length) groups.push(autoPool("家宽自动", poolMembers(residentialNodes)));
+  const autoAll = names.filter(n => meta.get(n).region !== CN_REGION);
+  groups.push(autoPool("自动选择", poolMembers(autoAll.length ? autoAll : names)));
+  const poolOptions = ["自动选择",
     ...(residentialNodes.length ? ["家宽节点"] : []),
     ...(lowNodes.length ? ["低倍率节点"] : []),
-    ...(premiumNodes.length ? ["高倍率节点"] : []),
-    "静态"
-  ];
-  const mainMembers = [...regionNames, ...poolMembers];
-  const appMembers = ["主代理", ...regionNames, ...poolMembers];
-
+    ...(premiumNodes.length ? ["高倍率节点"] : []), "静态"];
+  const mainMembers = [...regionNames, ...poolOptions];
+  const appMembers = ["主代理", ...regionNames, ...poolOptions];
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
-  groups.push(selectGroup("静态", nodes.map(n => n.name), ICONS.static, TEST_URL));
-  groups.push(selectGroup("国内流量", domesticMembers, ICONS.cn, "https://www.baidu.com/"));
-  // 服务组：默认第一项是该服务适合的地区（按偏好顺序取订阅里第一个有的，
-  // 都没有才跟主代理），不再全默认主代理。默认项是地区池（smart/url-test），
-  // 池内自动选最快、节点不通自动切换；手动改过的选择照样生效。
-  // AI 避开香港（ChatGPT/Claude 不支持港区），TikTok 避开香港（SIM/地区限制）
-  const HK = "🇭🇰 香港", TW = "🇹🇼 台湾", JP = "🇯🇵 日本", SG = "🇸🇬 新加坡",
-        US = "🇺🇸 美国", KR = "🇰🇷 韩国", GB = "🇬🇧 英国", DE = "🇩🇪 德国";
-  const SERVICE_GROUPS = [
-    [GOOGLE.name, GOOGLE.icon, GOOGLE.test, [HK, JP, TW, SG, US]],
-    ["AI", ICONS.ai, "https://chatgpt.com/", [JP, SG, TW, KR, US, GB, DE]],
-    ["YouTube", ICONS.youtube, "https://www.youtube.com/", [HK, TW, JP, SG, US]],
-    ["Netflix", ICONS.netflix, "https://www.netflix.com/", [TW, HK, JP, SG, US]],
-    ["TikTok", ICONS.tiktok, "https://www.tiktok.com/", [JP, KR, TW, SG, US]],
-    ["Spotify", ICONS.spotify, "https://open.spotify.com/", [HK, TW, JP, SG, US]],
-    ["E-Hentai", ICONS.ehentai, "https://e-hentai.org/", [JP, TW, HK, SG]],
-    ["Telegram", ICONS.telegram, "https://api.telegram.org/", [HK, SG, JP, TW]],
-    ["Meta", ICONS.meta, "https://www.facebook.com/", [HK, TW, JP, SG, US]],
-    ["X", ICONS.x, "https://x.com/", [HK, JP, TW, SG, US]],
-    ["Discord", ICONS.discord, "https://discord.com/", [HK, JP, SG, TW]],
-    ["GitHub", ICONS.github, "https://api.github.com/", [HK, JP, SG, TW, US]],
-    ["Microsoft", ICONS.microsoft, "https://www.microsoft.com/", [HK, TW, JP, SG]],
-    ["Apple", ICONS.apple, "https://www.apple.com/", [HK, TW, JP, SG, US]],
-    ["Steam", ICONS.steam, "https://store.steampowered.com/", [HK, TW, JP, SG]],
-    ["PayPal", ICONS.paypal, "https://www.paypal.com/", [US, HK, SG, JP]]
-  ];
-  for (const [name, icon, test, pref] of SERVICE_GROUPS) {
+  const staticOrder = [...names].sort((a, b) =>
+    rank(meta.get(a).region) - rank(meta.get(b).region) || a.localeCompare(b, "zh"));
+  groups.push(selectGroup("静态", staticOrder, ICONS.static, TEST_URL));
+  const cnNodes = byRegion.get(CN_REGION) || [];
+  groups.push(selectGroup("国内流量",
+    ["DIRECT", ...(cnNodes.length ? [CN_REGION, ...cnNodes] : [])], ICONS.cn, "https://www.baidu.com/"));
+  for (const [name, ic, test, pref] of SERVICES) {
     const def = pref.find(r => regionNames.includes(r));
-    const members = def
-      ? [def, "主代理", ...regionNames.filter(r => r !== def), ...poolMembers]
-      : appMembers;
-    groups.push(selectGroup(name, members, icon, test));
+    groups.push(selectGroup(name,
+      def ? [def, "主代理", ...regionNames.filter(r => r !== def), ...poolOptions] : appMembers, ic, test));
   }
-  // 倍率/家宽可见组：有对应节点才显示（无节点不占位、不拿 REJECT 冒充），
-  // 第一项自动选最快，也可手动选具体节点
-  if (lowNodes.length) groups.push(selectGroup("低倍率节点", [lowAutoName, ...lowNodes], ICONS.low, TEST_URL));
-  if (premiumNodes.length) groups.push(selectGroup("高倍率节点", [premiumAutoName, ...premiumNodes], ICONS.premium, TEST_URL));
-  if (residentialNodes.length) groups.push(selectGroup("家宽节点", [residentialAutoName, ...residentialNodes], ICONS.home, TEST_URL));
+  if (lowNodes.length) groups.push(selectGroup("低倍率节点", ["低倍率自动", ...lowNodes], ICONS.low, TEST_URL));
+  if (premiumNodes.length) groups.push(selectGroup("高倍率节点", ["高倍率自动", ...premiumNodes], ICONS.premium, TEST_URL));
+  if (residentialNodes.length) groups.push(selectGroup("家宽节点", ["家宽自动", ...residentialNodes], ICONS.home, TEST_URL));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
+  groups.push(selectGroup("GLOBAL",
+    ["主代理", "静态", "国内流量", ...SERVICES.map(s => s[0]), "兜底", ...regionNames],
+    ICONS.proxy, TEST_URL, true));
 
-  // 规则：局域网直连 → 广告拦截 → 应用分流 → 国内走「国内流量」组（默认直连）→ 其余走兜底
+  // ---------- 规则编译 ----------
   const rules = [
     "RULE-SET,private-site,DIRECT",
     "RULE-SET,private-ip,DIRECT,no-resolve",
-    // Telegram DC 裸 IP 前置：MTProto 上传/下载/通话直连 DC 地址不带域名，
-    // 显式 CIDR 第一时间命中 Telegram 组（TCP+UDP 都算），不靠进程识别、
-    // 不等规则集下载、不扫几百条规则；telegram-ip 规则集在后面补新段
+    // Telegram DC 裸 IP 前置（MTProto 上传/下载/通话不带域名）
     "IP-CIDR,149.154.160.0/20,Telegram,no-resolve",
     "IP-CIDR,91.108.4.0/22,Telegram,no-resolve",
     "IP-CIDR,91.108.8.0/21,Telegram,no-resolve",
@@ -865,176 +754,133 @@ function main(params) {
     "IP-CIDR6,2001:b28:f23c::/47,Telegram,no-resolve",
     "IP-CIDR6,2001:b28:f23f::/48,Telegram,no-resolve",
     "IP-CIDR6,2a0a:f280::/32,Telegram,no-resolve",
-    // 系统服务直连：苹果推送/门户检测走代理会延迟或误判无网，NTP 走 UDP 代理常失败
     "DOMAIN-SUFFIX,push.apple.com,DIRECT",
     "DOMAIN,captive.apple.com,DIRECT",
     "DOMAIN-SUFFIX,msftconnecttest.com,DIRECT",
     "DOMAIN-SUFFIX,msftncsi.com,DIRECT",
     "DST-PORT,123,DIRECT",
     ...FINANCE_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},国内流量`),
-    // 广告拦截前置（私有/银行之后）：国内与应用内广告域名不再被后面的直连/应用规则放行
     "RULE-SET,ads,REJECT",
-    // 国内域名前置：国内流量占大头，先命中直连，不再逐条扫几百条海外规则/进程规则；
-    // 苹果/微软/游戏的国内 CDN 同样直连，不绕海外出口
-    // 谷歌 .cn 域名不能被下面 cn 直连截走，Play 在国内环境爱走 .cn
     "DOMAIN-SUFFIX,google.cn,谷歌",
     "DOMAIN-SUFFIX,googleapis.cn,谷歌",
     "DOMAIN-SUFFIX,gstatic.cn,谷歌",
     "DOMAIN-SUFFIX,cn,国内流量",
+    "RULE-SET,geolocation-cn,国内流量",
     "RULE-SET,cn-site,国内流量",
     "RULE-SET,apple-cn,国内流量",
     "RULE-SET,microsoft-cn,国内流量",
-    "RULE-SET,games-cn,国内流量"
+    "RULE-SET,games-cn,国内流量",
+    "RULE-SET,games-download-cn,国内流量"
   ];
-  // 进程规则前置（广告/国内之后）：应用裸 IP/UDP 第一时间按进程统一出口，
-  // 不再扫几百条域名规则；浏览器不在名单，网页仍按域名分流
-  for (const [pkg, grp] of PROCESS_RULES) rules.push(`PROCESS-NAME,${pkg},${grp}`);
-  // 直连 IP 规则集前置：裸 IP 流量（表情包/媒体/通话）快速归组，不掉兜底
-  rules.push(
-    "RULE-SET,telegram-ip,Telegram,no-resolve",
-    "RULE-SET,facebook-ip,Meta,no-resolve",
-    "RULE-SET,twitter-ip,X,no-resolve",
-    "RULE-SET,netflix-ip,Netflix,no-resolve",
-    "RULE-SET,google-ip,谷歌,no-resolve",
-    "RULE-SET,cn-ip,国内流量,no-resolve"
-  );
-  // 不拦截 QUIC：谷歌/TG 等 UDP 流量与 TCP 同组同出口，拦了只会回退 TCP 变慢
-  // 服务关键域名显式规则；谷歌插在 AI/YouTube 之后，不抢 Gemini/YouTube 子域
-  for (const [grp, domains] of SERVICE_DOMAINS) {
-    if (grp === "Telegram") {
-      for (const d of GOOGLE.domains) rules.push(`DOMAIN-SUFFIX,${d},${GOOGLE.name}`);
-    }
-    for (const d of domains) rules.push(`DOMAIN-SUFFIX,${d},${grp}`);
+  for (const [, , , , , ipSet] of SERVICES) {
+    if (ipSet) rules.push(`RULE-SET,${ipSet},${SERVICES.find(s => s[5] === ipSet)[0]},no-resolve`);
   }
-  rules.push(
-    // 域名规则集补漏（应用域名表之外的同类服务），!cn 集不含国内服务
-    "RULE-SET,ai-site,AI",
-    "RULE-SET,youtube-site,YouTube",
-    "RULE-SET,netflix-site,Netflix",
-    "RULE-SET,telegram-site,Telegram",
-    "RULE-SET,google-site,谷歌",
-    "RULE-SET,github-site,GitHub",
-    "RULE-SET,microsoft-site,Microsoft",
-    "RULE-SET,apple-site,Apple",
-    "RULE-SET,steam-site,Steam",
-    "RULE-SET,tiktok-site,TikTok",
-    "RULE-SET,twitter-site,X",
-    "RULE-SET,facebook-site,Meta",
-    "RULE-SET,discord-site,Discord",
-    "RULE-SET,spotify-site,Spotify",
-    // 娱乐/开发/noncn 大类集已砍：显式域名+MATCH 已覆盖，少大集省内存/首次加载
-    "MATCH,兜底",
-    // 选中节点不支持 UDP 时内核会继续往后匹配，默认直连会泄漏；明确拒绝
-    "NETWORK,UDP,REJECT"
-  );
+  rules.push("RULE-SET,cn-ip,国内流量,no-resolve");
+  // 显式域名：AI/YouTube 在谷歌之前（Gemini/YouTube 子域不被谷歌宽泛规则抢）
+  const explicitOrder = ["AI", "YouTube", "谷歌", ...SERVICES.map(s => s[0]).filter(n => !["AI","YouTube","谷歌"].includes(n))];
+  for (const name of explicitOrder) {
+    const domains = name === "谷歌" ? GOOGLE.domains : (DOMAIN_MAP.get(name) || []);
+    for (const d of domains) rules.push(`DOMAIN-SUFFIX,${d},${name}`);
+  }
+  for (const [name, , , , siteSet] of SERVICES) {
+    if (siteSet) rules.push(`RULE-SET,${siteSet},${name}`);
+  }
+  // 进程规则最后（MATCH 前）：只有域名/IP 都没命中的连接才查进程
+  for (const [pkg, grp] of PROCESS_RULES) rules.push(`PROCESS-NAME,${pkg},${grp}`);
+  rules.push("MATCH,兜底", "NETWORK,UDP,REJECT");
 
-  // 顶层只保留脚本生成的键：订阅自带未知/类型错误字段不再透传（0.9.7 会逐个报告）
+  const providers = {
+    "private-site": ruleSet("geosite/private.mrs", "domain"),
+    "private-ip": ruleSet("geoip/private.mrs", "ipcidr"),
+    "ads": ruleSet("geosite/category-ads-all.mrs", "domain"),
+    "geolocation-cn": ruleSet("geosite/geolocation-cn.mrs", "domain"),
+    "cn-site": ruleSet("geosite/cn.mrs", "domain"),
+    "apple-cn": ruleSet("geosite/apple@cn.mrs", "domain"),
+    "microsoft-cn": ruleSet("geosite/microsoft@cn.mrs", "domain"),
+    "games-cn": ruleSet("geosite/category-games@cn.mrs", "domain"),
+    "games-download-cn": ruleSet("geosite/category-game-platforms-download@cn.mrs", "domain"),
+    "cn-ip": ruleSet("geoip/cn.mrs", "ipcidr"),
+    "fakeip-filter": ruleSet("geosite/fakeip-filter.mrs", "domain")
+  };
+  const SITE_PATHS = { "ai-site":"geosite/category-ai-!cn.mrs", "youtube-site":"geosite/youtube.mrs",
+    "netflix-site":"geosite/netflix.mrs", "tiktok-site":"geosite/tiktok.mrs",
+    "spotify-site":"geosite/spotify.mrs", "telegram-site":"geosite/telegram.mrs",
+    "facebook-site":"geosite/facebook.mrs", "twitter-site":"geosite/twitter.mrs",
+    "discord-site":"geosite/discord.mrs", "github-site":"geosite/github.mrs",
+    "microsoft-site":"geosite/microsoft.mrs", "apple-site":"geosite/apple.mrs",
+    "steam-site":"geosite/steam.mrs", "google-site":"geosite/google.mrs" };
+  const IP_PATHS = { "telegram-ip":"geoip/telegram.mrs", "facebook-ip":"geoip/facebook.mrs",
+    "twitter-ip":"geoip/twitter.mrs", "netflix-ip":"geoip/netflix.mrs", "google-ip":"geoip/google.mrs" };
+  for (const [k, p] of Object.entries(SITE_PATHS)) providers[k] = ruleSet(p, "domain");
+  for (const [k, p] of Object.entries(IP_PATHS)) providers[k] = ruleSet(p, "ipcidr");
+
   const out = {
     mode: "rule",
-    "log-level": "error", // 只打错误：warning/info 每连接写日志，下载时持续 CPU/IO 抢带宽
-    ipv6: true, // 双栈：国内直连与 TG DC 的 IPv6 路径可用，不再强制绕 IPv4
-    // TUN 拥塞控制 BBR：高延迟链路上传吞吐明显好于 cubic；VPN 本体仍由
-    // 客户端管理，这里只给内核 TUN 栈参数（不支持的栈自动忽略）
-    tun: { enable: true, stack: "mixed", "congestion-controller": "bbr", // mixed: TCP 系统栈+UDP gVisor，吞吐/延迟最均衡
-           "dns-hijack": ["any:53", "tcp://any:53"] },
+    "log-level": "warning",
+    ipv6: true,
     "unified-delay": true,
     "tcp-concurrent": true,
-    "keep-alive-interval": 30, "keep-alive-idle": 30, // 防 NAT 映射过期导致长连接假死重连
+    "keep-alive-interval": 45, "keep-alive-idle": 45,
     "find-process-mode": "strict",
     profile: { "store-selected": true, "store-fake-ip": true },
-    // Play 商店国内域名重定向到国际域名，解决下载转圈（思路源于公开脚本的同类做法）
+    ntp: { enable: true, "write-to-system": false, server: "ntp.aliyun.com", port: 123, interval: 360 },
     hosts: {
       "services.googleapis.cn": "services.googleapis.com",
       "dns.google": ["8.8.8.8", "8.8.4.4"],
       "cloudflare-dns.com": ["1.1.1.1", "1.0.0.1"],
       "doh.pub": ["1.12.12.12", "120.53.53.53"],
-      // 屏蔽哔哩哔哩 PCDN 节点，防视频流量被引到家宽 PCDN 卡顿
+      "dns.alidns.com": ["223.5.5.5", "223.6.6.6"],
       "+.mcdn.bilivideo.com": ["0.0.0.0"],
       "+.mcdn.bilivideo.cn": ["0.0.0.0"],
-      "+.edge.mountaintoys.cn": ["0.0.0.0"]
+      "+.edge.mountaintoys.cn": ["0.0.0.0"],
+      "+.h2.smtcdns.net": ["0.0.0.0"]
     },
     proxies: nodes,
     "proxy-groups": groups,
-    "rule-providers": {
-      "private-site": ruleSet("geosite/private.mrs", "domain"),
-      "private-ip": ruleSet("geoip/private.mrs", "ipcidr"),
-      // 精简广告集 category-ads：比 ads-all 小一截，加载/内存更快
-      "ads": ruleSet("geosite/category-ads.mrs", "domain"),
-      "ai-site": ruleSet("geosite/category-ai-!cn.mrs", "domain"),
-      "youtube-site": ruleSet("geosite/youtube.mrs", "domain"),
-      "telegram-ip": ruleSet("geoip/telegram.mrs", "ipcidr"),
-      "facebook-ip": ruleSet("geoip/facebook.mrs", "ipcidr"),
-      "twitter-ip": ruleSet("geoip/twitter.mrs", "ipcidr"),
-      "netflix-site": ruleSet("geosite/netflix.mrs", "domain"),
-      "netflix-ip": ruleSet("geoip/netflix.mrs", "ipcidr"),
-      "telegram-site": ruleSet("geosite/telegram.mrs", "domain"),
-      "google-site": ruleSet("geosite/google.mrs", "domain"),
-      "github-site": ruleSet("geosite/github.mrs", "domain"),
-      "microsoft-site": ruleSet("geosite/microsoft.mrs", "domain"),
-      "apple-site": ruleSet("geosite/apple.mrs", "domain"),
-      "steam-site": ruleSet("geosite/steam.mrs", "domain"),
-      "tiktok-site": ruleSet("geosite/tiktok.mrs", "domain"),
-      "twitter-site": ruleSet("geosite/twitter.mrs", "domain"),
-      "facebook-site": ruleSet("geosite/facebook.mrs", "domain"),
-      "discord-site": ruleSet("geosite/discord.mrs", "domain"),
-      "spotify-site": ruleSet("geosite/spotify.mrs", "domain"),
-      "google-ip": ruleSet("geoip/google.mrs", "ipcidr"),
-      "cn-site": ruleSet("geosite/cn.mrs", "domain"),
-      "apple-cn": ruleSet("geosite/apple@cn.mrs", "domain"),
-      "microsoft-cn": ruleSet("geosite/microsoft@cn.mrs", "domain"),
-      "games-cn": ruleSet("geosite/category-games@cn.mrs", "domain"),
-      "cn-ip": ruleSet("geoip/cn.mrs", "ipcidr")
-      // 砍 geolocation-!cn 大集：它和 MATCH 同归兜底，纯属白加载一个最大规则集
-    },
+    "rule-providers": providers,
     rules,
     dns: {
-      enable: true,
-      ipv6: true,
-      "enhanced-mode": "fake-ip",
-      "cache-algorithm": "arc",
-      "use-hosts": true,
-      "use-system-hosts": true,
-      "fake-ip-range": "198.18.0.1/15",
-      "fake-ip-range6": "2001:2::1/48",
-      "fake-ip-filter": ["rule-set:cn-site", "rule-set:private-site", "+.mtalk.google.com", "+.fcm.googleapis.com", "*.lan", "*.local", "*.home.arpa", "+.in-addr.arpa", "+.ip6.arpa",
-        "+.msftconnecttest.com", "+.msftncsi.com", "captive.apple.com", "+.ntp.org",
-        "time.apple.com", "time.windows.com", "localhost.ptlogin2.qq.com",
-        // STUN 打洞/游戏联机要真 IP，fake-ip 会让 NAT 探测失效
-        "+.stun.*.*", "+.stun.*.*.*", "+.srv.nintendo.net", "+.stun.playstation.net",
-        "+.battlenet.com.cn",
+      enable: true, ipv6: true, "enhanced-mode": "fake-ip",
+      "cache-algorithm": "arc", "use-hosts": true, "use-system-hosts": true,
+      "respect-rules": false, "prefer-h3": false,
+      "fake-ip-range": "198.18.0.1/15", "fake-ip-range6": "2001:2::1/48",
+      "fake-ip-filter": ["rule-set:cn-site", "rule-set:private-site", "rule-set:fakeip-filter",
+        "+.mtalk.google.com", "+.fcm.googleapis.com", "*.lan", "*.local", "+.home.arpa",
+        "+.in-addr.arpa", "+.ip6.arpa", "+.msftconnecttest.com", "+.msftncsi.com",
+        "captive.apple.com", "+.ntp.org", "time.apple.com", "time.windows.com",
+        "localhost.ptlogin2.qq.com", "+.stun.*.*", "+.stun.*.*.*",
+        "+.srv.nintendo.net", "+.stun.playstation.net", "+.battlenet.com.cn",
         ...FINANCE_DOMAINS.map(d => "+." + d)],
-      "default-nameserver": ["223.5.5.5", "119.29.29.29", "114.114.114.114"],
-      // 海外域名经主代理明文 DNS 双路竞速：一趟往返出结果，经代理不怕污染
-      nameserver: ["1.1.1.1#主代理", "8.8.8.8#主代理"], // 双明文经代理竞速取最快；DoH 要先 TLS 握手，每次解析慢一截，已去掉
-      "proxy-server-nameserver": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT", "114.114.114.114#DIRECT"], // 节点域名纯明文三路竞速，DoH 握手拖慢节点连接
-      "direct-nameserver": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT", "114.114.114.114#DIRECT"],
+      "default-nameserver": ["223.5.5.5", "119.29.29.29"],
+      // 海外解析走 DoH 经主代理（TCP，可靠；明文 UDP 经代理常被节点拒/超时）
+      nameserver: ["https://1.1.1.1/dns-query#主代理", "https://8.8.8.8/dns-query#主代理"],
+      "proxy-server-nameserver": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT"],
+      "direct-nameserver": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT"],
       "direct-nameserver-follow-policy": true,
       "nameserver-policy": {
-        // 国内域名（cn 规则集全量，含 .com 国内站）用国内 DNS 解析拿就近 CDN 真 IP；
-        // 否则 fake-ip-filter 给真 IP 却由海外 DoH 解析，拿到海外 CDN 地址直连又慢又绕
-        "rule-set:cn-site": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT"],
-        "+.cn": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT"],
-        // 银行/支付 .com 域名也用国内解析拿真 IP，不让 fallback 海外解析给境外 CDN 地址
+        "rule-set:cn-site": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
+        "+.cn": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
         ...Object.fromEntries(FINANCE_DOMAINS.map(d =>
-          ["+." + d, ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT"]])),
-        // FCM 推送真 IP 经「谷歌」组同出口解析，长连接出口与谷歌组一致
-        "+.mtalk.google.com": ["8.8.8.8#谷歌", "1.1.1.1#谷歌"],
-        "+.fcm.googleapis.com": ["8.8.8.8#谷歌", "1.1.1.1#谷歌"],
+          ["+." + d, ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"]])),
+        "+.mtalk.google.com": ["https://8.8.8.8/dns-query#谷歌", "https://1.1.1.1/dns-query#谷歌"],
+        "+.fcm.googleapis.com": ["https://8.8.8.8/dns-query#谷歌", "https://1.1.1.1/dns-query#谷歌"],
         "rule-set:private-site": ["system"]
       }
     }
-    // 不开 sniffer：fake-ip 已知域名，嗅探 TLS/QUIC 握手只加延迟甚至误判回退 TCP；
-    // 纯 IP 流量靠 IP 规则集+进程规则归组（快脚本同样不开嗅探）
+    // 不开 sniffer：fake-ip 已知域名，嗅探只加延迟；纯 IP 靠 IP 集+进程规则
   };
-
-  // 保留订阅的私有节点 DNS/hosts：有些机场节点域名只能用其私有 DNS 解析，
-  // 全量覆写丢掉后节点会全挂。只保留与节点服务器域名匹配的条目，
-  // 绝不让订阅的 nameserver 覆盖海外 DoH 分工
+  if (CORE === "concord") {
+    // Concord/FlClash TUN：BBR 拥塞控制（高延迟上传吞吐），其余交给客户端
+    out.tun = { enable: true, "auto-route": true, "strict-route": true,
+      "auto-detect-interface": true, "congestion-controller": "bbr",
+      "dns-hijack": ["any:53", "tcp://any:53"] };
+  }
+  // 保留订阅私有节点 DNS/hosts（只保留与节点域名匹配的条目）
   const origDns = (params && params.dns) || {};
-  const nodeServers = nodes.map(n => String(n.server || "").toLowerCase())
+  const nodeServers = nodes.map(n => n.server.toLowerCase())
     .filter(x => x && !/^[0-9.]+$/.test(x) && !x.includes(":"));
   const matchNode = key => {
-    const k = String(key).replace(/^\+\./, "").toLowerCase();
+    const k = String(key).replace(/^\+\./, "").replace(/^\./, "").toLowerCase();
     return nodeServers.some(sv => sv === k || sv.endsWith("." + k) || k.endsWith("." + sv));
   };
   const privPolicy = {};
@@ -1055,5 +901,4 @@ function main(params) {
   }
   return out;
 }
-
 if (typeof module !== "undefined") module.exports = main;
