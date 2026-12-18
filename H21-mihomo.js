@@ -788,7 +788,7 @@ function main(params) {
   }
   // 进程规则最后（MATCH 前）：只有域名/IP 都没命中的连接才查进程
   for (const [pkg, grp] of PROCESS_RULES) rules.push(`PROCESS-NAME,${pkg},${grp}`);
-  rules.push("MATCH,兜底", "NETWORK,UDP,REJECT");
+  rules.push("MATCH,主代理", "NETWORK,UDP,REJECT");
 
   const providers = {
     "private-site": ruleSet("geosite/private.mrs", "domain"),
