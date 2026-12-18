@@ -796,15 +796,16 @@ function main(params) {
     "DOMAIN-SUFFIX,msftncsi.com,DIRECT",
     "DST-PORT,123,DIRECT",
     ...FINANCE_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},国内流量`),
+    // Play 商店/谷歌服务进程全部走 Play 组同一出口（等同全局模式对该应用的效果），
+    // 排在 QUIC 拦截之前：Play 的 UDP/443 也走代理，不被 REJECT 后回退失败；
+    // 不受域名漏网/广告集误杀/cn-ip 直连影响；find-process-mode=strict 才生效
+    "PROCESS-NAME,com.android.vending,Google Play",
+    "PROCESS-NAME,com.google.android.gms,Google Play",
+    "PROCESS-NAME,com.google.android.gsf,Google Play",
     // QUIC 拦截：UDP/443 目标先经本地 nameserver 解析（国内 DNS 给 Google 缓存域名
     // 返回国内缓存 IP，与代理出口地区不一致），且不少节点不转发 UDP，
     // 表现为 Play 下载一直转圈 0 B/s；拒绝后应用自动回退 TCP/443
     "AND,((NETWORK,UDP),(DST-PORT,443)),REJECT",
-    // Play 商店/谷歌服务进程全部走 Play 组同一出口（等同全局模式对该应用的效果），
-    // 不受域名漏网/广告集误杀/cn-ip 直连影响；find-process-mode=strict 才生效
-    "PROCESS-NAME,com.android.vending,Google Play",
-    "PROCESS-NAME,com.google.android.gms,Google Play",
-    "PROCESS-NAME,com.google.android.gsf,Google Play"
   ];
   for (const svc of AI_SERVICES) {
     for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${svc.name}`);
@@ -900,9 +901,9 @@ function main(params) {
       "force-dns-mapping": true,
       "parse-pure-ip": true,
       sniff: {
-        TLS: { ports: [443, 8443] },
+        TLS: { ports: [443, 8443], "override-destination": true },
         HTTP: { ports: [80, "8080-8880"], "override-destination": true },
-        QUIC: { ports: [443, 8443] }
+        QUIC: { ports: [443, 8443], "override-destination": true }
       }
     }
   };
