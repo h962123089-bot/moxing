@@ -502,10 +502,9 @@ const GOOGLE = { name: "谷歌", icon: ICONS.google, test: "https://www.google.c
   // 收进「谷歌」组会排在广告规则集之前、广告拦不住；Play 下载不依赖它们
   "firebaseio.com", "crashlytics.com", "gvt0.com"
 ]};
-// Play 下载 CDN：fake-ip 只回 A 记录，HTTPS/SVCB 记录里的 alpn=h3 宣告拿不到，
-// Play 不知道能走 QUIC 就回退 TCP，高延迟节点下载远慢于全局 QUIC。
-// 这几个域名走真 IP + 海外 DoH 解析（respect-rules 经「谷歌」组），应用能拿到
-// h3 宣告直连真 IP 的 UDP/443；路由靠进程规则 + google-ip 规则集归「谷歌」组
+// Play 下载 CDN 域名清单（已并入上方 GOOGLE.domains 走 fake-ip 域名路由）：
+// 不要改真 IP——真 IP 后域名规则命不中，只能靠进程/google-ip 兜底，
+// Google 缓存 IP 多不在 geoip 段内，易落 cn-ip 直连或兜底，出口不一致下载慢
 const GOOGLE_DOWNLOAD_DOMAINS = [
   "xn--ngstr-lra8j.com", "gvt0.com", "gvt1.com", "gvt2.com", "gvt3.com",
   "gvt1-cn.com", "gvt2-cn.com", "dl.google.com", "dl-ssl.google.com", "pack.google.com"
@@ -668,7 +667,7 @@ function regionOfUncached(name) {
     const idx = name.indexOf(flag);
     if (idx >= 0 && (!flagHit || idx < flagHit[0])) flagHit = [idx, label];
   }
-  if (flagHit) return flagHit[1];
+  // 国旗只作兜底：文字地区名与国旗冲突时以文字为准（双线/入口落地名防归错）
   // 地区/机场代码：大写可独立出现；小写须贴分隔符或数字（如 hk-01、jp_tokyo），
   // 避免把英文单词 in/us/it/no 误判成国家代码
   let codeHit = null;
@@ -704,15 +703,15 @@ function regionOfUncached(name) {
     if (wordHit === CN_REGION && ["🇭🇰 香港", "🇹🇼 台湾", "🇲🇴 澳门"].includes(codeHit[1])) return codeHit[1];
     return wordHit;
   }
-  return wordHit || (codeHit && codeHit[1]) || OTHER_REGION;
+  return wordHit || (codeHit && codeHit[1]) || (flagHit && flagHit[1]) || OTHER_REGION;
 }
 
 
 // 倍率解析：0.5x / 1x / 2倍 / 倍率2 / x2；没标注按 1 倍
 function multiplierOf(name) {
   let m = name.match(/倍率\s*[:：]?\s*(\d+(?:\.\d+)?)/);
-  if (!m) m = name.match(/(?:^|[\s|\-_/[(（·])[x×](\d+(?:\.\d+)?)(?![\d.])/i);
-  if (!m) m = name.match(/(?:^|[\s|\-_/[(（·\u4e00-\u9fff])(\d+(?:\.\d+)?)\s*(?:x|倍)(?![a-z])/i);
+  if (!m) m = name.match(/(?:^|[\s|\-_/[(（·])[x×](\d+(?:\.\d+)?)(?![\d.a-zA-Z])/i);
+  if (!m) m = name.match(/(?:^|[\s|\-_/[(（·\u4e00-\u9fff])(\d+(?:\.\d+)?)\s*(?:x|倍(?!速))(?![a-z])/i);
   const v = m ? parseFloat(m[1]) : 1;
   return Number.isFinite(v) && v > 0 ? v : 1;
 }
@@ -720,7 +719,7 @@ function multiplierOf(name) {
 function smartGroup(name, members, extra) {
   return Object.assign({
     name, type: "smart", proxies: members, hidden: true,
-    url: TEST_URL, interval: 600, tolerance: 50, lazy: true,
+    url: TEST_URL, interval: 900, tolerance: 80, lazy: true,
     timeout: 5000, "max-failed-times": 3, "expected-status": 204,
     "policy-priority": "专线|IPLC|IEPL|极速|稳定:1.5;试用:0.5"
   }, extra || {});
@@ -785,16 +784,23 @@ function main(params) {
   for (const raw of params.proxies) {
     if (!raw || isJunkNode(raw)) continue;
     // 完全重复（整节点内容相同）只留一个；同名同址但凭证不同是不同节点，不误杀
-    const exactKey = JSON.stringify(raw, Object.keys(raw).sort());
+    const stable = v => Array.isArray(v) ? v.map(stable)
+      : (v && typeof v === "object")
+        ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])])) : v;
+    const exactKey = JSON.stringify(stable(raw));
     if (seenExact.has(exactKey)) continue;
     seenExact.add(exactKey);
     const node = normalizeNode(Object.assign({}, raw));
     for (const f of dropFields) delete node[f];
     let name = String(node.name).replace(/[\u200b-\u200f\ufeff\u00ad]/g, "").trim(); // 剥零宽字符，防打断地区/倍率识别
     if (RESERVED_NAMES.has(name)) name = `${name} 节点`;
-    const count = (seen.get(name) || 0) + 1;
-    seen.set(name, count);
-    if (count > 1) name = `${name} #${count}`;
+    if (seen.has(name)) {
+      let i = (seen.get(name) || 1) + 1;
+      while (seen.has(`${name} #${i}`)) i++;
+      seen.set(name, i);
+      name = `${name} #${i}`;
+    }
+    seen.set(name, seen.get(name) || 1);
     node.name = name;
     nodes.push(node);
   }
@@ -812,8 +818,16 @@ function main(params) {
     if (!byRegion.has(r)) byRegion.set(r, []);
     byRegion.get(r).push(node.name);
   }
-  const regionNames = [...byRegion.keys()].sort((a, b) =>
-    (a === OTHER_REGION) - (b === OTHER_REGION));
+  // 主代理默认第一项不能取决于订阅第一个节点：常用地区优先，中国大陆/其他地区沉底
+  const REGION_PREF = ["🇭🇰 香港", "🇹🇼 台湾", "🇯🇵 日本", "🇸🇬 新加坡", "🇺🇸 美国", "🇰🇷 韩国", "🇬🇧 英国", "🇩🇪 德国", "🇫🇷 法国", "🇨🇦 加拿大", "🇦🇺 澳大利亚"];
+  const regionRank = r => {
+    const i = REGION_PREF.indexOf(r);
+    if (i >= 0) return i;
+    if (r === CN_REGION) return 900;
+    if (r === OTHER_REGION) return 999;
+    return 100;
+  };
+  const regionNames = [...byRegion.keys()].sort((a, b) => regionRank(a) - regionRank(b));
 
   // 特殊节点池：高倍率 / 家宽，没有就明确标（无），不拿别的组冒充
   const pool = (label, test) => {
@@ -868,8 +882,17 @@ function main(params) {
     groups.push(smartGroup(comboName, hit));
   }
 
-  const mainMembers = [...regionNames, "地区·家宽", lowName, premiumName, residential.name];
-  const appMembers = ["主代理", ...regionNames, "地区·家宽", lowName, premiumName, residential.name];
+  // 空池（无）组保留可见标注，但不进可选成员，防误选全流量 REJECT；
+  // 「静态」进成员末尾，用户可手动钉具体节点（默认链不变）
+  const poolMembers = [
+    ...(homeComboNames.length ? ["地区·家宽"] : []),
+    ...(lowNodes.length ? [lowName] : []),
+    ...(premiumNodes.length ? [premiumName] : []),
+    ...(residential.name === "家宽节点" ? [residential.name] : []),
+    "静态"
+  ];
+  const mainMembers = [...regionNames, ...poolMembers];
+  const appMembers = ["主代理", ...regionNames, ...poolMembers];
 
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
   groups.push(selectGroup("静态", nodes.map(n => n.name), ICONS.static, TEST_URL));
@@ -920,6 +943,10 @@ function main(params) {
     "RULE-SET,ads,REJECT",
     // 国内域名前置：国内流量占大头，先命中直连，不再逐条扫几百条海外规则/进程规则；
     // 苹果/微软/游戏的国内 CDN 同样直连，不绕海外出口
+    // 谷歌 .cn 域名不能被下面 cn 直连截走，Play 在国内环境爱走 .cn
+    "DOMAIN-SUFFIX,google.cn,谷歌",
+    "DOMAIN-SUFFIX,googleapis.cn,谷歌",
+    "DOMAIN-SUFFIX,gstatic.cn,谷歌",
     "DOMAIN-SUFFIX,cn,国内流量",
     "RULE-SET,cn-site,国内流量",
     "RULE-SET,apple-cn,国内流量",
@@ -965,10 +992,8 @@ function main(params) {
     "RULE-SET,netflix-ip,Netflix,no-resolve",
     "RULE-SET,google-ip,谷歌,no-resolve",
     "RULE-SET,cn-ip,国内流量,no-resolve",
-    // 娱乐/开发大类集含国内服务，排在国内规则之后：国内的先直连，剩下的再归组
-    "RULE-SET,entertainment-site,流媒体",
-    "RULE-SET,dev-site,开发",
-    "RULE-SET,noncn-site,主代理",
+    // 娱乐/开发大类集已砍：显式域名+noncn 已覆盖，少两个大集省内存/首次加载
+    "RULE-SET,noncn-site,兜底", // 已知海外域名也归兜底，手动钉兜底才真生效（默认兜底跟主代理）
     "MATCH,兜底",
     // 选中节点不支持 UDP 时内核会继续往后匹配，默认直连会泄漏；明确拒绝
     "NETWORK,UDP,REJECT"
@@ -977,11 +1002,11 @@ function main(params) {
   // 顶层只保留脚本生成的键：订阅自带未知/类型错误字段不再透传（0.9.7 会逐个报告）
   const out = {
     mode: "rule",
-    "log-level": "info",
-    ipv6: true,
+    "log-level": "warning", // info 每连接打日志，下载时持续 CPU/IO
+    ipv6: false, // 与 dns.ipv6 一致，防 v6 裸 IP 落兜底/节点无 v6 出口回退延迟
     "unified-delay": true,
     "tcp-concurrent": true,
-    "keep-alive-interval": 60,
+    "keep-alive-interval": 30, // 移动网络 NAT UDP 映射常 30-60s 过期
     "find-process-mode": "strict",
     profile: { "store-selected": true, "store-fake-ip": true },
     // Play 商店国内域名重定向到国际域名，解决下载转圈（思路源于公开脚本的同类做法）
@@ -1011,8 +1036,6 @@ function main(params) {
       "netflix-site": ruleSet("geosite/netflix.mrs", "domain"),
       "discord-site": ruleSet("geosite/discord.mrs", "domain"),
       "games-site": ruleSet("geosite/category-games-!cn.mrs", "domain"),
-      "entertainment-site": ruleSet("geosite/category-entertainment.mrs", "domain"),
-      "dev-site": ruleSet("geosite/category-dev.mrs", "domain"),
       "netflix-ip": ruleSet("geoip/netflix.mrs", "ipcidr"),
       "google-ip": ruleSet("geoip/google.mrs", "ipcidr"),
       "cn-site": ruleSet("geosite/cn.mrs", "domain"),
@@ -1039,8 +1062,7 @@ function main(params) {
         // STUN 打洞/游戏联机要真 IP，fake-ip 会让 NAT 探测失效
         "+.stun.*.*", "+.stun.*.*.*", "+.srv.nintendo.net", "+.stun.playstation.net",
         "+.battlenet.com.cn",
-        ...FINANCE_DOMAINS.map(d => "+." + d),
-        ...GOOGLE_DOWNLOAD_DOMAINS.map(d => "+." + d)],
+        ...FINANCE_DOMAINS.map(d => "+." + d)],
       "default-nameserver": ["223.5.5.5", "119.29.29.29"],
       // 海外域名直接经主代理用海外 DoH 解析：不再国内 DoH+fallback 竞速等 geoip 判定，
       // 解析一步到位且不拿国内缓存 IP（这是与快脚本的主要差距之一）
@@ -1056,9 +1078,10 @@ function main(params) {
         // 银行/支付 .com 域名也用国内解析拿真 IP，不让 fallback 海外解析给境外 CDN 地址
         ...Object.fromEntries(FINANCE_DOMAINS.map(d =>
           ["+." + d, ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"]])),
-        // Play 下载域名海外解析拿真 IP + h3 宣告，经「谷歌」组同出口解析
-        ...Object.fromEntries(GOOGLE_DOWNLOAD_DOMAINS.map(d =>
-          ["+." + d, ["https://dns.google/dns-query#谷歌", "https://cloudflare-dns.com/dns-query#谷歌"]]))
+        // FCM 推送真 IP 经「谷歌」组同出口解析，长连接出口与谷歌组一致
+        "+.mtalk.google.com": ["https://dns.google/dns-query#谷歌", "https://cloudflare-dns.com/dns-query#谷歌"],
+        "+.fcm.googleapis.com": ["https://dns.google/dns-query#谷歌", "https://cloudflare-dns.com/dns-query#谷歌"],
+        "rule-set:private-site": ["system"]
       }
     }
     // 不开 sniffer：fake-ip 已知域名，嗅探 TLS/QUIC 握手只加延迟甚至误判回退 TCP；
