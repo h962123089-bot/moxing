@@ -1,10 +1,11 @@
 // H°21 Mihomo 版 — 订阅覆写脚本（原创实现）
 // 适配 FlClash 0.9.7：节点字段类型归一化（字符串型 port/udp/tls 等转回数字/布尔），顶层只保留脚本生成的键，避免新版逐个报告类型错误。
 // 与 Concord 版同功能，地区组用 mihomo 支持的 url-test（mihomo 不支持 smart）。
-// 设计（极简分组）：可见组只有主代理/静态/国内流量/谷歌/AI/流媒体/兜底；手动选择优先，
-// 主代理选地区，谷歌/AI/流媒体/兜底默认跟随主代理，地区内部自动选最快节点。
+// 设计（参考成熟脚本的服务分组粒度）：主代理/静态/国内流量 + 谷歌/AI/YouTube/Netflix/
+// TikTok/Spotify/流媒体/E-Hentai/Telegram/Meta/X/Discord/社交/GitHub/开发/Microsoft/
+// Apple/Steam/游戏/PayPal/兜底，低倍率/高倍率/家宽有对应节点时才显示；手动选择优先，
+// 主代理选地区，各服务组默认跟随主代理（可单独钉地区/节点），地区内部自动选最快节点。
 // 国内流量默认直连；订阅有国内节点时，可在「国内流量」组切到国内节点（免流用户用）。
-// 社交/游戏/开发不再单独成组，统一跟主代理；家宽/低倍/高倍只作隐藏池选项出现在主代理等组内，无节点不显示。
 // 垃圾节点屏蔽：信息行/过期/剩余流量/官网广告/无效占位/完全重复自动过滤，不误杀正常节点。
 // 用法：在支持 JS 覆写的客户端中填入本脚本链接，刷新订阅即可。
 
@@ -18,6 +19,26 @@ const ICONS = {
   streaming: ICON_BASE + "/streaming.svg",
   final: ICON_BASE + "/final.svg",
   google: ICON_BASE + "/google.svg",
+  youtube: ICON_BASE + "/youtube.svg",
+  netflix: ICON_BASE + "/netflix.svg",
+  tiktok: ICON_BASE + "/tiktok.svg",
+  spotify: ICON_BASE + "/spotify.svg",
+  ehentai: ICON_BASE + "/ehentai.svg",
+  telegram: ICON_BASE + "/telegram.svg",
+  meta: ICON_BASE + "/meta.svg",
+  x: ICON_BASE + "/x.svg",
+  discord: ICON_BASE + "/discord.svg",
+  social: ICON_BASE + "/social.svg",
+  github: ICON_BASE + "/github.svg",
+  dev: ICON_BASE + "/dev.svg",
+  microsoft: ICON_BASE + "/microsoft.svg",
+  apple: ICON_BASE + "/apple.svg",
+  steam: ICON_BASE + "/steam.svg",
+  gaming: ICON_BASE + "/gaming.svg",
+  paypal: ICON_BASE + "/paypal.svg",
+  low: ICON_BASE + "/low.svg",
+  premium: ICON_BASE + "/premium.svg",
+  home: ICON_BASE + "/home.svg",
 };
 
 const TEST_URL = "https://www.gstatic.com/generate_204";
@@ -350,7 +371,7 @@ const JUNK_SERVERS = ["example.com", "example.org", "your-server", "your_server"
   "127.0.0.1", "0.0.0.0", "::1", "localhost"];
 
 // 应用分流：组名 -> {测速地址, 域名后缀列表}
-// AI 域名表：全部归「AI」组（极简分组，不拆子组）。
+// AI 域名表：全部归「AI」组（服务粒度分组，不再按单个 AI 产品拆子组）。
 const AI_SERVICES = [
   { name: "ChatGPT", icon: ICONS.ai, test: "https://chatgpt.com/", domains: [
     "openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com",
@@ -451,7 +472,7 @@ const SOCIAL_SERVICES = [
 // rr---sn-*.xn--ngstr-lra8j.com（Google 缓存下载域名，googlevideo 别名）；
 // 漏一个下载域名就会落到主代理、与谷歌组出口不一致而转圈/安装失败。
 // 注：googlevideo.com 本体与 YouTube 共用，仍归 YouTube 组，不抢。
-const GOOGLE = { name: "谷歌", icon: ICONS.ai, test: "https://www.google.com/", domains: [
+const GOOGLE = { name: "谷歌", icon: ICONS.google, test: "https://www.google.com/", domains: [
   "play.google.com", "play.googleapis.com", "play-fe.googleapis.com",
   "android.clients.google.com", "android.apis.google.com", "android.googleapis.com",
   "gvt1.com", "gvt2.com", "gvt3.com", "gvt1-cn.com", "gvt2-cn.com", "ggpht.com",
@@ -521,24 +542,24 @@ const PROCESS_RULES = [
   ["com.microsoft.copilot", "AI"], ["ai.perplexity.app.android", "AI"],
   ["com.facebook.stella", "AI"],
   // 流媒体子组
-  ["com.google.android.youtube", "流媒体"], ["com.netflix.mediaclient", "流媒体"],
-  ["com.zhiliaoapp.musically", "流媒体"], ["com.ss.android.ugc.trill", "流媒体"],
-  ["com.spotify.music", "流媒体"], ["com.disney.disneyplus", "流媒体"],
+  ["com.google.android.youtube", "YouTube"], ["com.netflix.mediaclient", "Netflix"],
+  ["com.zhiliaoapp.musically", "TikTok"], ["com.ss.android.ugc.trill", "TikTok"],
+  ["com.spotify.music", "Spotify"], ["com.disney.disneyplus", "流媒体"],
   ["tv.twitch.android.app", "流媒体"],
   ["com.amazon.avod.thirdpartyclient", "流媒体"], ["com.hulu.plus", "流媒体"],
   ["com.crunchyroll.crunchyroid", "流媒体"],
   // 社交子组（含通话/语音的裸 IP UDP）
-  ["org.telegram.messenger", "主代理"], ["org.telegram.messenger.web", "主代理"],
-  ["org.thunderdog.challegram", "主代理"], ["com.twitter.android", "主代理"],
-  ["com.discord", "主代理"], ["com.instagram.android", "主代理"],
-  ["com.instagram.barcelona", "主代理"], ["com.facebook.katana", "主代理"],
-  ["com.facebook.lite", "主代理"], ["com.facebook.orca", "主代理"],
-  ["com.whatsapp", "主代理"], ["com.whatsapp.w4b", "主代理"],
-  ["com.reddit.frontpage", "主代理"], ["com.snapchat.android", "主代理"],
-  ["com.pinterest", "主代理"], ["com.linkedin.android", "主代理"],
-  ["org.thoughtcrime.securesms", "主代理"], ["jp.naver.line.android", "主代理"],
+  ["org.telegram.messenger", "Telegram"], ["org.telegram.messenger.web", "Telegram"],
+  ["org.thunderdog.challegram", "Telegram"], ["com.twitter.android", "X"],
+  ["com.discord", "Discord"], ["com.instagram.android", "Meta"],
+  ["com.instagram.barcelona", "Meta"], ["com.facebook.katana", "Meta"],
+  ["com.facebook.lite", "Meta"], ["com.facebook.orca", "Meta"],
+  ["com.whatsapp", "Meta"], ["com.whatsapp.w4b", "Meta"],
+  ["com.reddit.frontpage", "社交"], ["com.snapchat.android", "社交"],
+  ["com.pinterest", "社交"], ["com.linkedin.android", "社交"],
+  ["org.thoughtcrime.securesms", "社交"], ["jp.naver.line.android", "社交"],
   // 游戏 / 开发
-  ["com.valvesoftware.android.steam.community", "主代理"], ["com.github.android", "主代理"],
+  ["com.valvesoftware.android.steam.community", "Steam"], ["com.github.android", "GitHub"],
   // 谷歌全家桶（含商店/服务框架，等同全局模式对该应用的效果）
   ["com.android.vending", "谷歌"], ["com.google.android.gms", "谷歌"],
   ["com.google.android.gms.persistent", "谷歌"], ["com.google.android.gms.unstable", "谷歌"],
@@ -743,7 +764,10 @@ function main(params) {
   // 节点名撞组名/保留名会让配置引用歧义甚至加载失败，撞了就加后缀
   const RESERVED_NAMES = new Set(["DIRECT", "REJECT", "GLOBAL", "PASS", "COMPATIBLE",
     "主代理", "静态", "国内流量", "AI", "流媒体", "谷歌", "兜底",
-    "家宽节点", "低倍率自动", "高倍率自动", OTHER_REGION,
+    "YouTube", "Netflix", "TikTok", "Spotify", "E-Hentai", "Telegram", "Meta",
+    "X", "Discord", "社交", "GitHub", "开发", "Microsoft", "Apple", "Steam",
+    "游戏", "PayPal", "自动选择",
+    "家宽节点", "家宽自动", "低倍率节点", "高倍率节点", "低倍率自动", "高倍率自动", OTHER_REGION,
     ...REGIONS.map(r => r[0])]);
   const seen = new Map();
   const seenExact = new Set();
@@ -812,7 +836,8 @@ function main(params) {
   const lowAutoName = "低倍率自动";
   const lowAuto = autoGroup(lowAutoName, lowNodes.length ? lowNodes : ["REJECT"]);
   const isResidential = n => /家宽|住宅|家庭宽带|residential|(?<![A-Za-z])ISP(?![A-Za-z])/i.test(n);
-  const residential = pool("家宽节点", isResidential);
+  const residentialNodes = nodes.filter(n => isResidential(n.name)).map(n => n.name);
+  const residentialAutoName = "家宽自动";
 
   const groups = [];
   // 地区组（隐藏，内部自动选最快）
@@ -825,7 +850,11 @@ function main(params) {
   }
   if (premiumNodes.length) groups.push(premiumAuto);
   if (lowNodes.length) groups.push(lowAuto);
-  if (residential.name === "家宽节点") groups.push(residential);
+  if (residentialNodes.length) groups.push(autoGroup(residentialAutoName, residentialNodes));
+  // 自动选择（隐藏池）：海外非高倍节点里自动选最快，作为主代理/服务组的可选项；
+  // 手动选了它才生效，不覆盖用户选的地区
+  const autoPool = nodes.filter(n => regionOf(n.name) !== CN_REGION && multiplierOf(n.name) <= 1).map(n => n.name);
+  groups.push(autoGroup("自动选择", autoPool.length ? autoPool : nodes.map(n => n.name)));
 
   // 国内节点池：没有就明确标（无），不拿别的组冒充
   const cnNodes = byRegion.get(CN_REGION) || [];
@@ -841,9 +870,10 @@ function main(params) {
   // 家宽/倍率隐藏池：有节点才进成员，无节点不显示、不拿 REJECT 占位；
   // 「静态」进成员末尾，用户可手动钉具体节点（默认链不变）
   const poolMembers = [
-    ...(residential.name === "家宽节点" ? [residential.name] : []),
-    ...(lowNodes.length ? [lowAutoName] : []),
-    ...(premiumNodes.length ? [premiumAutoName] : []),
+    "自动选择",
+    ...(residentialNodes.length ? ["家宽节点"] : []),
+    ...(lowNodes.length ? ["低倍率节点"] : []),
+    ...(premiumNodes.length ? ["高倍率节点"] : []),
     "静态"
   ];
   const mainMembers = [...regionNames, ...poolMembers];
@@ -852,9 +882,37 @@ function main(params) {
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
   groups.push(selectGroup("静态", nodes.map(n => n.name), ICONS.static, TEST_URL));
   groups.push(selectGroup("国内流量", domesticMembers, ICONS.cn, "https://www.baidu.com/"));
-  groups.push(selectGroup(GOOGLE.name, appMembers, GOOGLE.icon, GOOGLE.test));
-  groups.push(selectGroup("AI", appMembers, ICONS.ai, "https://chatgpt.com/"));
-  groups.push(selectGroup("流媒体", appMembers, ICONS.streaming, "https://www.netflix.com/"));
+  // 服务组（参考成熟脚本粒度）：默认第一项跟随主代理，可单独选地区/家宽/倍率/静态钉节点
+  const SERVICE_GROUPS = [
+    [GOOGLE.name, GOOGLE.icon, GOOGLE.test],
+    ["AI", ICONS.ai, "https://chatgpt.com/"],
+    ["YouTube", ICONS.youtube, "https://www.youtube.com/"],
+    ["Netflix", ICONS.netflix, "https://www.netflix.com/"],
+    ["TikTok", ICONS.tiktok, "https://www.tiktok.com/"],
+    ["Spotify", ICONS.spotify, "https://open.spotify.com/"],
+    ["流媒体", ICONS.streaming, "https://www.disneyplus.com/"],
+    ["E-Hentai", ICONS.ehentai, "https://e-hentai.org/"],
+    ["Telegram", ICONS.telegram, "https://api.telegram.org/"],
+    ["Meta", ICONS.meta, "https://www.facebook.com/"],
+    ["X", ICONS.x, "https://x.com/"],
+    ["Discord", ICONS.discord, "https://discord.com/"],
+    ["社交", ICONS.social, "https://www.reddit.com/"],
+    ["GitHub", ICONS.github, "https://api.github.com/"],
+    ["开发", ICONS.dev, "https://registry.npmjs.org/"],
+    ["Microsoft", ICONS.microsoft, "https://www.microsoft.com/"],
+    ["Apple", ICONS.apple, "https://www.apple.com/"],
+    ["Steam", ICONS.steam, "https://store.steampowered.com/"],
+    ["游戏", ICONS.gaming, "https://www.epicgames.com/"],
+    ["PayPal", ICONS.paypal, "https://www.paypal.com/"]
+  ];
+  for (const [name, icon, test] of SERVICE_GROUPS) {
+    groups.push(selectGroup(name, appMembers, icon, test));
+  }
+  // 倍率/家宽可见组：有对应节点才显示（无节点不占位、不拿 REJECT 冒充），
+  // 第一项自动选最快，也可手动选具体节点
+  if (lowNodes.length) groups.push(selectGroup("低倍率节点", [lowAutoName, ...lowNodes], ICONS.low, TEST_URL));
+  if (premiumNodes.length) groups.push(selectGroup("高倍率节点", [premiumAutoName, ...premiumNodes], ICONS.premium, TEST_URL));
+  if (residentialNodes.length) groups.push(selectGroup("家宽节点", [residentialAutoName, ...residentialNodes], ICONS.home, TEST_URL));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
 
   // 规则：局域网直连 → 广告拦截 → 应用分流 → 国内走「国内流量」组（默认直连）→ 其余走兜底
@@ -890,11 +948,17 @@ function main(params) {
   for (const svc of AI_SERVICES) {
     for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},AI`);
   }
+  const STREAMING_GROUP = { "YouTube": "YouTube", "Netflix": "Netflix", "TikTok": "TikTok",
+    "Spotify": "Spotify", "E-Hentai": "E-Hentai" };
   for (const svc of STREAMING_SERVICES) {
-    for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},流媒体`);
+    const grp = STREAMING_GROUP[svc.name] || "流媒体"; // Disney+/Twitch/其他流媒体归「流媒体」
+    for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${grp}`);
   }
+  const SOCIAL_GROUP = { "Telegram": "Telegram", "X": "X", "Discord": "Discord",
+    "Instagram": "Meta", "Facebook": "Meta", "WhatsApp": "Meta" };
   for (const svc of SOCIAL_SERVICES) {
-    for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},主代理`);
+    const grp = SOCIAL_GROUP[svc.name] || "社交"; // Reddit/Line/Signal 等归「社交」
+    for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${grp}`);
   }
   // 谷歌显式规则在 Gemini/YouTube 等具体子域之后、广告规则集之前
   for (const d of GOOGLE.domains) rules.push(`DOMAIN-SUFFIX,${d},${GOOGLE.name}`);
@@ -902,19 +966,29 @@ function main(params) {
   // find-process-mode=strict 才生效
   for (const [pkg, grp] of PROCESS_RULES) rules.push(`PROCESS-NAME,${pkg},${grp}`);
   for (const app of APPS) {
-    for (const d of app.domains) rules.push(`DOMAIN-SUFFIX,${d},主代理`);
+    for (const d of app.domains) {
+      // Steam/GitHub 单独成组，其余游戏归「游戏」、其余开发归「开发」
+      const grp = app.name === "游戏"
+        ? (/steam|valvesoftware/.test(d) ? "Steam" : "游戏")
+        : (/^github/.test(d) ? "GitHub" : "开发");
+      rules.push(`DOMAIN-SUFFIX,${d},${grp}`);
+    }
   }
-  for (const d of PLATFORM_DOMAINS) rules.push(`DOMAIN-SUFFIX,${d},主代理`);
+  const PLATFORM_GROUP = d =>
+    /^(microsoft|office|outlook|live|windows|azure|bing)/.test(d) ? "Microsoft"
+    : /^(apple|icloud|mzstatic)/.test(d) ? "Apple"
+    : /^(paypal|stripe|wise)/.test(d) ? "PayPal" : "主代理";
+  for (const d of PLATFORM_DOMAINS) rules.push(`DOMAIN-SUFFIX,${d},${PLATFORM_GROUP(d)}`);
   rules.push(
     // 域名规则集补漏（应用域名表之外的同类服务），!cn 集不含国内服务
     "RULE-SET,ai-site,AI",
-    "RULE-SET,youtube-site,流媒体",
-    "RULE-SET,netflix-site,流媒体",
+    "RULE-SET,youtube-site,YouTube",
+    "RULE-SET,netflix-site,Netflix",
     // 直连 IP 流量（表情包/媒体/通话不走域名）：按 IP 段归组，不掉兜底
-    "RULE-SET,telegram-ip,主代理,no-resolve",
-    "RULE-SET,facebook-ip,主代理,no-resolve",
-    "RULE-SET,twitter-ip,主代理,no-resolve",
-    "RULE-SET,netflix-ip,流媒体,no-resolve",
+    "RULE-SET,telegram-ip,Telegram,no-resolve",
+    "RULE-SET,facebook-ip,Meta,no-resolve",
+    "RULE-SET,twitter-ip,X,no-resolve",
+    "RULE-SET,netflix-ip,Netflix,no-resolve",
     "RULE-SET,google-ip,谷歌,no-resolve",
     "RULE-SET,cn-ip,国内流量,no-resolve",
     // 娱乐/开发大类集已砍：显式域名+noncn 已覆盖，少两个大集省内存/首次加载
