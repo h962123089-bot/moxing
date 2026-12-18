@@ -469,11 +469,15 @@ const SOCIAL_SERVICES = [
 ];
 
 // Google Play 子组（默认跟随「开发」，可单独选节点）：商店页面 + 下载 CDN 全覆盖，
-// 下载走 gvt1/gvt2/gvt3、dl.google.com、android.clients.google.com 等，漏一个就会转圈/安装失败。
+// 下载走 gvt1/gvt2/gvt3、dl.google.com、android.clients.google.com，以及
+// rr---sn-*.xn--ngstr-lra8j.com（Google 缓存下载域名，googlevideo 别名）；
+// 漏一个下载域名就会落到主代理、与 Play 组出口不一致而转圈/安装失败。
+// 注：googlevideo.com 本体与 YouTube 共用，仍归 YouTube 组，不抢。
 const GOOGLE_PLAY = { name: "Google Play", icon: ICONS.googlePlay, test: "https://play.google.com/", domains: [
   "play.google.com", "play.googleapis.com", "play-fe.googleapis.com",
   "android.clients.google.com", "android.apis.google.com", "android.googleapis.com",
-  "gvt1.com", "gvt2.com", "gvt3.com", "ggpht.com",
+  "gvt1.com", "gvt2.com", "gvt3.com", "gvt1-cn.com", "gvt2-cn.com", "ggpht.com",
+  "xn--ngstr-lra8j.com", "pack.google.com",
   "dl.google.com", "dl-ssl.google.com",
   "googleusercontent.com", "gstatic.com",
   "accounts.google.com", "payments.google.com", "oauth2.googleapis.com",
