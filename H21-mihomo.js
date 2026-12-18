@@ -45,6 +45,7 @@ const ICONS = {
   facebook: ICON_BASE + "/facebook.svg",
   whatsapp: ICON_BASE + "/whatsapp.svg",
   otherSocial: ICON_BASE + "/other-social.svg",
+  googlePlay: ICON_BASE + "/google-play.svg",
 };
 
 const TEST_URL = "https://www.gstatic.com/generate_204";
@@ -468,6 +469,21 @@ const SOCIAL_SERVICES = [
   ]}
 ];
 
+// Google Play 子组（默认跟随「开发」，可单独选节点）：商店页面 + 下载 CDN 全覆盖，
+// 下载走 gvt1/gvt2/gvt3、dl.google.com、android.clients.google.com 等，漏一个就会转圈/安装失败。
+const GOOGLE_PLAY = { name: "Google Play", icon: ICONS.googlePlay, test: "https://play.google.com/", domains: [
+  "play.google.com", "play.googleapis.com", "play-fe.googleapis.com",
+  "android.clients.google.com", "android.apis.google.com", "android.googleapis.com",
+  "gvt1.com", "gvt2.com", "gvt3.com", "ggpht.com",
+  "dl.google.com", "dl-ssl.google.com",
+  "googleusercontent.com", "gstatic.com",
+  "accounts.google.com", "payments.google.com", "oauth2.googleapis.com",
+  "clients1.google.com", "clients2.google.com", "clients3.google.com",
+  "clients4.google.com", "clients5.google.com", "clients6.google.com",
+  "pki.google.com", "mtalk.google.com",
+  "android-safebrowsing.google.com", "safebrowsing.google.com"
+]};
+
 const APPS = [
   { name: "游戏", icon: ICONS.gaming, test: "https://store.steampowered.com/", domains: [
     "steampowered.com", "steamcommunity.com", "steamstatic.com", "steamcontent.com", "epicgames.com",
@@ -751,6 +767,8 @@ function main(params) {
     groups.push(selectGroup(svc.name, ["社交", ...appMembers], svc.icon, svc.test));
   }
   groups.push(selectGroup(APPS[1].name, appMembers, APPS[1].icon, APPS[1].test));
+  // Google Play 子组默认跟随开发总组，可单独改地区/节点
+  groups.push(selectGroup(GOOGLE_PLAY.name, ["开发", ...appMembers], GOOGLE_PLAY.icon, GOOGLE_PLAY.test));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
 
   // 规则：局域网直连 → 广告拦截 → 应用分流 → 国内走「国内流量」组（默认直连）→ 其余走兜底
@@ -775,6 +793,7 @@ function main(params) {
   for (const svc of SOCIAL_SERVICES) {
     for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${svc.name}`);
   }
+  for (const d of GOOGLE_PLAY.domains) rules.push(`DOMAIN-SUFFIX,${d},${GOOGLE_PLAY.name}`);
   for (const app of APPS) {
     for (const d of app.domains) rules.push(`DOMAIN-SUFFIX,${d},${app.name}`);
   }
@@ -790,7 +809,7 @@ function main(params) {
     "RULE-SET,facebook-ip,Facebook,no-resolve",
     "RULE-SET,twitter-ip,X,no-resolve",
     "RULE-SET,netflix-ip,Netflix,no-resolve",
-    "RULE-SET,google-ip,主代理,no-resolve",
+    "RULE-SET,google-ip,Google Play,no-resolve",
     "DOMAIN-SUFFIX,cn,国内流量",
     "RULE-SET,cn-site,国内流量",
     "RULE-SET,cn-ip,国内流量,no-resolve",
