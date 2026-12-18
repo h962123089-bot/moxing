@@ -601,15 +601,16 @@ const PLATFORM_DOMAINS = [
   "paypal.com", "stripe.com", "wise.com", "adobe.com", "amazon.com"
 ];
 
-// 规则集（公开规则数据，.mrs 二进制格式，3 天更新一次，经主代理下载）
-const RULE_BASE = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo";
+// 规则集（MetaCubeX 公开规则数据，.mrs 二进制格式，每天更新一次）
+// 走 jsDelivr CDN 直连下载：不再经主代理，首次加载不依赖节点存活，
+// 也避免 raw.githubusercontent.com 直连不稳（成熟脚本的通用做法）
+const RULE_BASE = "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo";
 function ruleSet(path, behavior) {
   return {
     type: "http", behavior, format: "mrs",
     url: `${RULE_BASE}/${path}`,
     path: `./ruleset/${path.replace("/", "-")}`,
-    interval: 259200,
-    proxy: "主代理"
+    interval: 86400
   };
 }
 
@@ -727,7 +728,9 @@ function autoGroup(name, members, extra) {
 
 function selectGroup(name, members, icon, test) {
   const g = { name, type: "select", proxies: members, icon };
-  if (test) { g.url = test; g.interval = 600; g.lazy = true; }
+  // 只留测速地址供手动测速，不设 interval：select 组设了 interval 会周期性
+  // 健康检查全部成员，几十个子组叠加耗电耗流量；自动选优只在地区池里做
+  if (test) g.url = test;
   return g;
 }
 
@@ -787,7 +790,7 @@ function main(params) {
     seenExact.add(exactKey);
     const node = normalizeNode(Object.assign({}, raw));
     for (const f of dropFields) delete node[f];
-    let name = String(node.name).trim();
+    let name = String(node.name).replace(/[\u200b-\u200f\ufeff\u00ad]/g, "").trim(); // 剥零宽字符，防打断地区/倍率识别
     if (RESERVED_NAMES.has(name)) name = `${name} 节点`;
     const count = (seen.get(name) || 0) + 1;
     seen.set(name, count);
@@ -796,6 +799,11 @@ function main(params) {
     nodes.push(node);
   }
   if (nodes.length === 0) throw new Error("H°21: 过滤后没有可用节点");
+  // dialer-proxy 指向已被过滤/改名的节点会让配置加载失败，失效引用直接去掉
+  const nodeNames = new Set(nodes.map(n => n.name));
+  for (const n of nodes) {
+    if (n["dialer-proxy"] && !nodeNames.has(n["dialer-proxy"])) delete n["dialer-proxy"];
+  }
 
   // 按地区归组
   const byRegion = new Map();
@@ -829,7 +837,13 @@ function main(params) {
 
   const groups = [];
   // 地区组（隐藏，内部自动选最快）
-  for (const r of regionNames) groups.push(autoGroup(r, byRegion.get(r)));
+  for (const r of regionNames) {
+    // 地区池自动选优排除高倍率节点（仍可在高倍率组/静态手动选），防自动选到贵节点烧流量；
+    // 该地区全是高倍率时保留全部，不留空池
+    const all = byRegion.get(r);
+    const cheap = all.filter(n => multiplierOf(n) <= 1);
+    groups.push(autoGroup(r, cheap.length ? cheap : all));
+  }
   groups.push(premiumAuto, lowAuto, residential);
 
   // 国内节点池：没有就明确标（无），不拿别的组冒充
@@ -902,9 +916,15 @@ function main(params) {
     "DOMAIN-SUFFIX,msftncsi.com,DIRECT",
     "DST-PORT,123,DIRECT",
     ...FINANCE_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},国内流量`),
-    // 国内域名前置：国内流量占大头，先命中直连，不再逐条扫几百条海外规则/进程规则
+    // 广告拦截前置（私有/银行之后）：国内与应用内广告域名不再被后面的直连/应用规则放行
+    "RULE-SET,ads,REJECT",
+    // 国内域名前置：国内流量占大头，先命中直连，不再逐条扫几百条海外规则/进程规则；
+    // 苹果/微软/游戏的国内 CDN 同样直连，不绕海外出口
     "DOMAIN-SUFFIX,cn,国内流量",
-    "RULE-SET,cn-site,国内流量"
+    "RULE-SET,cn-site,国内流量",
+    "RULE-SET,apple-cn,国内流量",
+    "RULE-SET,microsoft-cn,国内流量",
+    "RULE-SET,games-cn,国内流量"
     // 不拦截 QUIC：全局模式 Play 下载走 QUIC(UDP/443) 经 HY2 节点很快；规则模式
     // 若全局 REJECT UDP/443，进程规则未覆盖的下载进程/UDP 进程识别未命中时
     // 就回退 TCP，高延迟节点 TCP 窗口受限、下载远慢于全局。谷歌域名已统一
@@ -922,7 +942,6 @@ function main(params) {
   }
   // 谷歌显式规则在 Gemini/YouTube 等具体子域之后、广告规则集之前
   for (const d of GOOGLE.domains) rules.push(`DOMAIN-SUFFIX,${d},${GOOGLE.name}`);
-  rules.push("RULE-SET,ads,REJECT");
   // 进程规则在广告集之后：应用内广告域名先拦，其余（含裸 IP/UDP）按进程统一出口；
   // find-process-mode=strict 才生效
   for (const [pkg, grp] of PROCESS_RULES) rules.push(`PROCESS-NAME,${pkg},${grp}`);
@@ -950,7 +969,9 @@ function main(params) {
     "RULE-SET,entertainment-site,流媒体",
     "RULE-SET,dev-site,开发",
     "RULE-SET,noncn-site,主代理",
-    "MATCH,兜底"
+    "MATCH,兜底",
+    // 选中节点不支持 UDP 时内核会继续往后匹配，默认直连会泄漏；明确拒绝
+    "NETWORK,UDP,REJECT"
   );
 
   // 顶层只保留脚本生成的键：订阅自带未知/类型错误字段不再透传（0.9.7 会逐个报告）
@@ -967,7 +988,12 @@ function main(params) {
     hosts: {
       "services.googleapis.cn": "services.googleapis.com",
       "dns.google": ["8.8.8.8", "8.8.4.4"],
-      "cloudflare-dns.com": ["1.1.1.1", "1.0.0.1"]
+      "cloudflare-dns.com": ["1.1.1.1", "1.0.0.1"],
+      "doh.pub": ["1.12.12.12", "120.53.53.53"],
+      // 屏蔽哔哩哔哩 PCDN 节点，防视频流量被引到家宽 PCDN 卡顿
+      "+.mcdn.bilivideo.com": ["0.0.0.0"],
+      "+.mcdn.bilivideo.cn": ["0.0.0.0"],
+      "+.edge.mountaintoys.cn": ["0.0.0.0"]
     },
     proxies: nodes,
     "proxy-groups": groups,
@@ -990,6 +1016,9 @@ function main(params) {
       "netflix-ip": ruleSet("geoip/netflix.mrs", "ipcidr"),
       "google-ip": ruleSet("geoip/google.mrs", "ipcidr"),
       "cn-site": ruleSet("geosite/cn.mrs", "domain"),
+      "apple-cn": ruleSet("geosite/apple@cn.mrs", "domain"),
+      "microsoft-cn": ruleSet("geosite/microsoft@cn.mrs", "domain"),
+      "games-cn": ruleSet("geosite/category-games@cn.mrs", "domain"),
       "cn-ip": ruleSet("geoip/cn.mrs", "ipcidr"),
       "noncn-site": ruleSet("geosite/geolocation-!cn.mrs", "domain")
     },
@@ -1002,6 +1031,7 @@ function main(params) {
       "enhanced-mode": "fake-ip",
       "cache-algorithm": "arc",
       "use-hosts": true,
+      "use-system-hosts": true,
       "fake-ip-range": "198.18.0.1/16",
       "fake-ip-filter": ["rule-set:cn-site", "rule-set:private-site", "+.mtalk.google.com", "+.fcm.googleapis.com", "*.lan", "*.local", "*.home.arpa", "+.in-addr.arpa", "+.ip6.arpa",
         "+.msftconnecttest.com", "+.msftncsi.com", "captive.apple.com", "+.ntp.org",
@@ -1015,10 +1045,13 @@ function main(params) {
       // 海外域名直接经主代理用海外 DoH 解析：不再国内 DoH+fallback 竞速等 geoip 判定，
       // 解析一步到位且不拿国内缓存 IP（这是与快脚本的主要差距之一）
       nameserver: ["https://dns.google/dns-query#主代理", "https://cloudflare-dns.com/dns-query#主代理"],
-      "proxy-server-nameserver": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query", "223.5.5.5"],
+      "proxy-server-nameserver": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT", "223.5.5.5"],
       "direct-nameserver": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
       "direct-nameserver-follow-policy": true,
       "nameserver-policy": {
+        // 国内域名（cn 规则集全量，含 .com 国内站）用国内 DNS 解析拿就近 CDN 真 IP；
+        // 否则 fake-ip-filter 给真 IP 却由海外 DoH 解析，拿到海外 CDN 地址直连又慢又绕
+        "rule-set:cn-site": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
         "+.cn": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
         // 银行/支付 .com 域名也用国内解析拿真 IP，不让 fallback 海外解析给境外 CDN 地址
         ...Object.fromEntries(FINANCE_DOMAINS.map(d =>
@@ -1031,6 +1064,33 @@ function main(params) {
     // 不开 sniffer：fake-ip 已知域名，嗅探 TLS/QUIC 握手只加延迟甚至误判回退 TCP；
     // 纯 IP 流量靠 IP 规则集+进程规则归组（快脚本同样不开嗅探）
   };
+
+  // 保留订阅的私有节点 DNS/hosts：有些机场节点域名只能用其私有 DNS 解析，
+  // 全量覆写丢掉后节点会全挂。只保留与节点服务器域名匹配的条目，
+  // 绝不让订阅的 nameserver 覆盖海外 DoH 分工
+  const origDns = (params && params.dns) || {};
+  const nodeServers = nodes.map(n => String(n.server || "").toLowerCase())
+    .filter(x => x && !/^[0-9.]+$/.test(x) && !x.includes(":"));
+  const matchNode = key => {
+    const k = String(key).replace(/^\+\./, "").toLowerCase();
+    return nodeServers.some(sv => sv === k || sv.endsWith("." + k) || k.endsWith("." + sv));
+  };
+  const privPolicy = {};
+  for (const src of [origDns["nameserver-policy"], origDns["proxy-server-nameserver-policy"]]) {
+    if (!src || typeof src !== "object") continue;
+    for (const [k, v] of Object.entries(src)) if (matchNode(k)) privPolicy[k] = v;
+  }
+  if (Object.keys(privPolicy).length) out.dns["proxy-server-nameserver-policy"] = privPolicy;
+  const PUBLIC_DNS = /223\.5\.5\.5|119\.29\.29\.29|114\.114|8\.8\.8\.8|8\.8\.4\.4|1\.1\.1\.1|1\.0\.0\.1|alidns|doh\.pub|dns\.google|cloudflare|quad9|opendns|adguard/i;
+  const origProxyDns = origDns["proxy-server-nameserver"];
+  if (Array.isArray(origProxyDns) && origProxyDns.some(x => !PUBLIC_DNS.test(String(x)))) {
+    out.dns["proxy-server-nameserver"] = origProxyDns;
+  }
+  if (params.hosts && typeof params.hosts === "object") {
+    for (const [k, v] of Object.entries(params.hosts)) {
+      if (matchNode(k) && !(k in out.hosts)) out.hosts[k] = v;
+    }
+  }
   return out;
 }
 
