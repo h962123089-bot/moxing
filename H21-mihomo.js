@@ -503,6 +503,14 @@ const GOOGLE = { name: "谷歌", icon: ICONS.google, test: "https://www.google.c
   // 收进「谷歌」组会排在广告规则集之前、广告拦不住；Play 下载不依赖它们
   "firebaseio.com", "crashlytics.com", "gvt0.com"
 ]};
+// Play 下载 CDN：fake-ip 只回 A 记录，HTTPS/SVCB 记录里的 alpn=h3 宣告拿不到，
+// Play 不知道能走 QUIC 就回退 TCP，高延迟节点下载远慢于全局 QUIC。
+// 这几个域名走真 IP + 海外 DoH 解析（respect-rules 经「谷歌」组），应用能拿到
+// h3 宣告直连真 IP 的 UDP/443；路由靠进程规则 + google-ip 规则集归「谷歌」组
+const GOOGLE_DOWNLOAD_DOMAINS = [
+  "xn--ngstr-lra8j.com", "gvt0.com", "gvt1.com", "gvt2.com", "gvt3.com",
+  "gvt1-cn.com", "gvt2-cn.com", "dl.google.com", "dl-ssl.google.com", "pack.google.com"
+];
 
 const APPS = [
   { name: "游戏", icon: ICONS.gaming, test: "https://store.steampowered.com/", domains: [
@@ -994,7 +1002,8 @@ function main(params) {
         // STUN 打洞/游戏联机要真 IP，fake-ip 会让 NAT 探测失效
         "+.stun.*.*", "+.stun.*.*.*", "+.srv.nintendo.net", "+.stun.playstation.net",
         "+.battlenet.com.cn",
-        ...FINANCE_DOMAINS.map(d => "+." + d)],
+        ...FINANCE_DOMAINS.map(d => "+." + d),
+        ...GOOGLE_DOWNLOAD_DOMAINS.map(d => "+." + d)],
       "default-nameserver": ["223.5.5.5", "119.29.29.29"],
       nameserver: ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
       "proxy-server-nameserver": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query", "223.5.5.5"],
@@ -1005,7 +1014,10 @@ function main(params) {
         "+.cn": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
         // 银行/支付 .com 域名也用国内解析拿真 IP，不让 fallback 海外解析给境外 CDN 地址
         ...Object.fromEntries(FINANCE_DOMAINS.map(d =>
-          ["+." + d, ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"]]))
+          ["+." + d, ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"]])),
+        // Play 下载域名海外解析拿真 IP + h3 宣告；dns.google 本身命中谷歌规则经代理
+        ...Object.fromEntries(GOOGLE_DOWNLOAD_DOMAINS.map(d =>
+          ["+." + d, ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"]]))
       }
     },
     sniffer: {
@@ -1020,7 +1032,9 @@ function main(params) {
       // 推送/门户检测/银行长连接对握手敏感，跳过嗅探避免掉线或风控
       "skip-domain": ["+.push.apple.com", "captive.apple.com",
         "+.msftconnecttest.com", "+.msftncsi.com",
-        ...FINANCE_DOMAINS.map(d => "+." + d)]
+        ...FINANCE_DOMAINS.map(d => "+." + d),
+        // Play 下载真 IP 直连靠进程/google-ip 路由，不嗅探 QUIC 握手免延迟/误判回退 TCP
+        ...GOOGLE_DOWNLOAD_DOMAINS.map(d => "+." + d)]
     }
   };
   return out;
