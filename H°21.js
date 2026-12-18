@@ -759,6 +759,8 @@ function main(params) {
     "DOMAIN-SUFFIX,msftncsi.com,DIRECT",
     "DST-PORT,123,DIRECT",
     ...FINANCE_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},国内流量`),
+    // IP 检测走主代理（仪表盘出口显示跟主代理一致）
+    ...["ip-api.com","ipapi.co","ipinfo.io","ifconfig.me","ifconfig.co","ip.sb","api.ipify.org","ipify.org","myip.ipip.net","ipip.net","ipwho.is","ip-api.io","reallyfreegeoip.org","freegeoip.app","ipgeolocation.io","ipregistry.co","ipdata.co","ip2location.io","ipapi.com","ipstack.com","ipcheck.ing","ipcheck.org","ipleak.net","browserleaks.com"].map(d=>`DOMAIN-SUFFIX,${d},主代理`),
     "RULE-SET,ads,REJECT",
     "DOMAIN-SUFFIX,google.cn,谷歌",
     "DOMAIN-SUFFIX,googleapis.cn,谷歌",
