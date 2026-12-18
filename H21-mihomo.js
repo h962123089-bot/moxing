@@ -485,7 +485,9 @@ const GOOGLE_PLAY = { name: "Google Play", icon: ICONS.googlePlay, test: "https:
   "clients1.google.com", "clients2.google.com", "clients3.google.com",
   "clients4.google.com", "clients5.google.com", "clients6.google.com",
   "pki.google.com", "mtalk.google.com",
-  "android-safebrowsing.google.com", "safebrowsing.google.com"
+  "android-safebrowsing.google.com", "safebrowsing.google.com",
+  "update.googleapis.com", "safebrowsing.googleapis.com", "www.googleapis.com",
+  "clients.google.com", "fcm.googleapis.com", "firebaseinstallations.googleapis.com"
 ]};
 
 const APPS = [
@@ -786,6 +788,12 @@ function main(params) {
     "DOMAIN-SUFFIX,msftncsi.com,DIRECT",
     "DST-PORT,123,DIRECT",
     ...FINANCE_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},国内流量`),
+    // QUIC 拦截：UDP/443 目标先经本地 nameserver 解析（国内 DNS 给 Google 缓存域名
+    // 返回国内缓存 IP，与代理出口地区不一致），且不少节点不转发 UDP，
+    // 表现为 Play 下载一直转圈 0 B/s；拒绝后应用自动回退 TCP/443
+    "AND,((NETWORK,UDP),(DST-PORT,443)),REJECT",
+    // Play 显式规则排在广告规则集之前，避免宽泛广告集误杀商店/下载域名
+    ...GOOGLE_PLAY.domains.map(d => `DOMAIN-SUFFIX,${d},${GOOGLE_PLAY.name}`),
     "RULE-SET,ads,REJECT"
   ];
   for (const svc of AI_SERVICES) {
@@ -797,7 +805,6 @@ function main(params) {
   for (const svc of SOCIAL_SERVICES) {
     for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${svc.name}`);
   }
-  for (const d of GOOGLE_PLAY.domains) rules.push(`DOMAIN-SUFFIX,${d},${GOOGLE_PLAY.name}`);
   for (const app of APPS) {
     for (const d of app.domains) rules.push(`DOMAIN-SUFFIX,${d},${app.name}`);
   }
@@ -853,7 +860,9 @@ function main(params) {
     rules,
     dns: {
       enable: true,
-      ipv6: true,
+      // 不回答 AAAA：fake-ip 下再给 IPv6 地址，应用优先连 v6、节点多为 v4 出口，
+      // 表现为延迟正常但下载转圈；顶层 ipv6 保持 true 不影响节点本身
+      ipv6: false,
       "enhanced-mode": "fake-ip",
       "fake-ip-range": "198.18.0.1/16",
       "fake-ip-filter": ["*.lan", "*.local", "*.home.arpa", "+.in-addr.arpa", "+.ip6.arpa",
@@ -867,7 +876,18 @@ function main(params) {
       fallback: ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
       "fallback-filter": { geoip: true, "geoip-code": "CN" },
       "nameserver-policy": {
-        "+.cn": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"]
+        "+.cn": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
+        // Google/Play 域名本地解析走海外 DoH：国内 DNS 会给下载缓存域名返回
+        // 国内缓存 IP，代理出口在海外时连不上/不下数据（转圈 0 B/s）
+        "+.google.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
+        "+.googleapis.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
+        "+.gvt1.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
+        "+.gvt2.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
+        "+.gvt3.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
+        "+.ggpht.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
+        "+.googleusercontent.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
+        "+.gstatic.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
+        "+.xn--ngstr-lra8j.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"]
       }
     },
     sniffer: {
