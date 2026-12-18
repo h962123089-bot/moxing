@@ -523,7 +523,8 @@ function ruleSet(path, behavior) {
     type: "http", behavior, format: "mrs",
     url: `${RULE_BASE}/${path}`,
     path: `./ruleset/${path.replace("/", "-")}`,
-    interval: 86400
+    interval: 86400,
+    proxy: "DIRECT" // 真直连下载：不写 proxy 时内核按规则路由（经兜底代理），首载仍依赖节点
   };
 }
 
