@@ -901,7 +901,10 @@ function main(params) {
     "DOMAIN-SUFFIX,msftconnecttest.com,DIRECT",
     "DOMAIN-SUFFIX,msftncsi.com,DIRECT",
     "DST-PORT,123,DIRECT",
-    ...FINANCE_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},国内流量`)
+    ...FINANCE_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},国内流量`),
+    // 国内域名前置：国内流量占大头，先命中直连，不再逐条扫几百条海外规则/进程规则
+    "DOMAIN-SUFFIX,cn,国内流量",
+    "RULE-SET,cn-site,国内流量"
     // 不拦截 QUIC：全局模式 Play 下载走 QUIC(UDP/443) 经 HY2 节点很快；规则模式
     // 若全局 REJECT UDP/443，进程规则未覆盖的下载进程/UDP 进程识别未命中时
     // 就回退 TCP，高延迟节点 TCP 窗口受限、下载远慢于全局。谷歌域名已统一
@@ -942,8 +945,6 @@ function main(params) {
     "RULE-SET,twitter-ip,X,no-resolve",
     "RULE-SET,netflix-ip,Netflix,no-resolve",
     "RULE-SET,google-ip,谷歌,no-resolve",
-    "DOMAIN-SUFFIX,cn,国内流量",
-    "RULE-SET,cn-site,国内流量",
     "RULE-SET,cn-ip,国内流量,no-resolve",
     // 娱乐/开发大类集含国内服务，排在国内规则之后：国内的先直连，剩下的再归组
     "RULE-SET,entertainment-site,流媒体",
@@ -959,8 +960,15 @@ function main(params) {
     ipv6: true,
     "unified-delay": true,
     "tcp-concurrent": true,
+    "keep-alive-interval": 60,
     "find-process-mode": "strict",
     profile: { "store-selected": true, "store-fake-ip": true },
+    // Play 商店国内域名重定向到国际域名，解决下载转圈（思路源于公开脚本的同类做法）
+    hosts: {
+      "services.googleapis.cn": "services.googleapis.com",
+      "dns.google": ["8.8.8.8", "8.8.4.4"],
+      "cloudflare-dns.com": ["1.1.1.1", "1.0.0.1"]
+    },
     proxies: nodes,
     "proxy-groups": groups,
     "rule-providers": {
@@ -992,11 +1000,10 @@ function main(params) {
       // 表现为延迟正常但下载转圈；顶层 ipv6 保持 true 不影响节点本身
       ipv6: false,
       "enhanced-mode": "fake-ip",
-      // DNS 查询本身按规则走：fallback 海外 DoH 经代理、国内 DoH 直连；
-      // 不开则 dns.google 直连（国内不可达）导致 Google 域名解析超时/错位
-      "respect-rules": true,
+      "cache-algorithm": "arc",
+      "use-hosts": true,
       "fake-ip-range": "198.18.0.1/16",
-      "fake-ip-filter": ["*.lan", "*.local", "*.home.arpa", "+.in-addr.arpa", "+.ip6.arpa",
+      "fake-ip-filter": ["rule-set:cn-site", "rule-set:private-site", "+.mtalk.google.com", "+.fcm.googleapis.com", "*.lan", "*.local", "*.home.arpa", "+.in-addr.arpa", "+.ip6.arpa",
         "+.msftconnecttest.com", "+.msftncsi.com", "captive.apple.com", "+.ntp.org",
         "time.apple.com", "time.windows.com", "localhost.ptlogin2.qq.com",
         // STUN 打洞/游戏联机要真 IP，fake-ip 会让 NAT 探测失效
@@ -1005,37 +1012,24 @@ function main(params) {
         ...FINANCE_DOMAINS.map(d => "+." + d),
         ...GOOGLE_DOWNLOAD_DOMAINS.map(d => "+." + d)],
       "default-nameserver": ["223.5.5.5", "119.29.29.29"],
-      nameserver: ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
+      // 海外域名直接经主代理用海外 DoH 解析：不再国内 DoH+fallback 竞速等 geoip 判定，
+      // 解析一步到位且不拿国内缓存 IP（这是与快脚本的主要差距之一）
+      nameserver: ["https://dns.google/dns-query#主代理", "https://cloudflare-dns.com/dns-query#主代理"],
       "proxy-server-nameserver": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query", "223.5.5.5"],
       "direct-nameserver": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
-      fallback: ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
-      "fallback-filter": { geoip: true, "geoip-code": "CN" },
+      "direct-nameserver-follow-policy": true,
       "nameserver-policy": {
-        "+.cn": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
+        "+.cn": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
         // 银行/支付 .com 域名也用国内解析拿真 IP，不让 fallback 海外解析给境外 CDN 地址
         ...Object.fromEntries(FINANCE_DOMAINS.map(d =>
-          ["+." + d, ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"]])),
-        // Play 下载域名海外解析拿真 IP + h3 宣告；dns.google 本身命中谷歌规则经代理
+          ["+." + d, ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"]])),
+        // Play 下载域名海外解析拿真 IP + h3 宣告，经「谷歌」组同出口解析
         ...Object.fromEntries(GOOGLE_DOWNLOAD_DOMAINS.map(d =>
-          ["+." + d, ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"]]))
+          ["+." + d, ["https://dns.google/dns-query#谷歌", "https://cloudflare-dns.com/dns-query#谷歌"]]))
       }
-    },
-    sniffer: {
-      enable: true,
-      "force-dns-mapping": true,
-      "parse-pure-ip": true,
-      sniff: {
-        TLS: { ports: [443, 8443], "override-destination": true },
-        HTTP: { ports: [80, "8080-8880"], "override-destination": true },
-        QUIC: { ports: [443, 8443], "override-destination": true }
-      },
-      // 推送/门户检测/银行长连接对握手敏感，跳过嗅探避免掉线或风控
-      "skip-domain": ["+.push.apple.com", "captive.apple.com",
-        "+.msftconnecttest.com", "+.msftncsi.com",
-        ...FINANCE_DOMAINS.map(d => "+." + d),
-        // Play 下载真 IP 直连靠进程/google-ip 路由，不嗅探 QUIC 握手免延迟/误判回退 TCP
-        ...GOOGLE_DOWNLOAD_DOMAINS.map(d => "+." + d)]
     }
+    // 不开 sniffer：fake-ip 已知域名，嗅探 TLS/QUIC 握手只加延迟甚至误判回退 TCP；
+    // 纯 IP 流量靠 IP 规则集+进程规则归组（快脚本同样不开嗅探）
   };
   return out;
 }
