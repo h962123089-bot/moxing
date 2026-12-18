@@ -2,7 +2,7 @@
 // 原创实现。分组：主代理/静态/国内流量 + 谷歌/AI/YouTube/Netflix/TikTok/Spotify/
 // E-Hentai/Telegram/Meta/X/Discord/GitHub/Microsoft/Apple/Steam/PayPal/兜底，
 // 低倍率/高倍率/家宽有节点才显示。各服务组默认适合地区（订阅里有才用），
-// 地区组第一项自动池（Concord smart / Mihomo url-test），也可手动钉节点；
+// 地区组第一项自动池（url-test），也可手动钉节点；
 // 手动选择永远最外层，不被自动选优覆盖。国内流量默认直连，可切国内节点（免流）。
 // 垃圾节点屏蔽、247 地区识别、银行真 IP 直连、TG 裸 IP 前置、谷歌统一出口。
 // 用法：在支持 JS 覆写的客户端填入本脚本链接，刷新订阅即可。
@@ -631,14 +631,13 @@ function multiplierOf(name) {
 const isResidentialName = n => /家宽|住宅|家庭宽带|原生\s*IP|residential|(?<![A-Za-z])ISP(?![A-Za-z])/i.test(n);
 
 // ---------- 组工厂 ----------
-// Concord 用原生 smart 池（按延迟/历史/失败重拨选点，policy-priority 给家宽/专线加权）；
-// Mihomo 无 smart，用 url-test 等价。手动 select 永远在最外层，用户选择不被自动覆盖。
+// 自动池统一 url-test（全池同一最快节点，TG 上传等多连接不拆出口）；
+// 手动 select 永远在最外层，用户选择不被自动覆盖。
 function autoPool(name, members) {
-  const g = { name, type: CORE === "concord" ? "smart" : "url-test", proxies: members,
+  const g = { name, type: "url-test", proxies: members,
     hidden: true, url: TEST_URL, interval: 600, tolerance: 50, lazy: true,
     timeout: 5000, "max-failed-times": 3, "expected-status": 200,
     "empty-fallback": "REJECT", "exclude-type": "DIRECT" };
-  if (CORE === "concord") g["policy-priority"] = "家宽|住宅|原生|ISP:1.2;专线|IEPL|IPLC:1.15;试用|免费:0.7";
   return g;
 }
 const selectGroup = (name, members, ic, test, hidden) => {
@@ -697,7 +696,7 @@ function main(params) {
     return udpOk.length ? udpOk : base;
   };
   const groups = [];
-  // 地区组：select 外壳（可手动钉节点），第一项自动池（Concord smart / Mihomo url-test）
+  // 地区组：select 外壳（可手动钉节点），第一项自动池（url-test）
   for (const r of regionNames) {
     const all = byRegion.get(r), autoName = `${r}·自动`;
     groups.push(autoPool(autoName, poolMembers(all)));
