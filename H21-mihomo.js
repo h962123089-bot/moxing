@@ -19,7 +19,7 @@ const ICONS = {
   static: ICON_BASE + "/static.svg?v=3",
   cn: ICON_BASE + "/cn.svg?v=3",
   ai: ICON_BASE + "/ai.svg?v=3",
-  final: ICON_BASE + "/final.svg?v=3",
+  final: ICON_BASE + "/final.svg?v=4",
   google: ICON_BASE + "/google.svg?v=3",
   youtube: ICON_BASE + "/youtube.svg?v=3",
   netflix: ICON_BASE + "/netflix.svg?v=3",
@@ -37,7 +37,7 @@ const ICONS = {
   paypal: ICON_BASE + "/paypal.svg?v=3",
   low: ICON_BASE + "/low.svg?v=3",
   premium: ICON_BASE + "/premium.svg?v=3",
-  home: ICON_BASE + "/home.svg?v=3",
+  home: ICON_BASE + "/home.svg?v=4",
 };
 
 const TEST_URL = "https://www.apple.com/library/test/success.html";
