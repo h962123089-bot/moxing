@@ -797,15 +797,18 @@ function main(params) {
     "DST-PORT,123,DIRECT",
     ...FINANCE_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},国内流量`),
     // Play 商店/谷歌服务进程全部走「谷歌」组同一出口（等同全局模式对该应用的效果），
-    // 排在 QUIC 拦截之前：Play 的 UDP/443 也走代理，不被 REJECT 后回退失败；
+    // Play 的 TCP/UDP(含 QUIC) 全部走代理同一出口；
     // 不受域名漏网/广告集误杀/cn-ip 直连影响；find-process-mode=strict 才生效
     "PROCESS-NAME,com.android.vending,谷歌",
     "PROCESS-NAME,com.google.android.gms,谷歌",
+    "PROCESS-NAME,com.google.android.gms.persistent,谷歌",
+    "PROCESS-NAME,com.google.android.gms.unstable,谷歌",
     "PROCESS-NAME,com.google.android.gsf,谷歌",
-    // QUIC 拦截：UDP/443 目标先经本地 nameserver 解析（国内 DNS 给 Google 缓存域名
-    // 返回国内缓存 IP，与代理出口地区不一致），且不少节点不转发 UDP，
-    // 表现为 Play 下载一直转圈 0 B/s；拒绝后应用自动回退 TCP/443
-    "AND,((NETWORK,UDP),(DST-PORT,443)),REJECT",
+    // 不拦截 QUIC：全局模式 Play 下载走 QUIC(UDP/443) 经 HY2 节点很快；规则模式
+    // 若全局 REJECT UDP/443，进程规则未覆盖的下载进程/UDP 进程识别未命中时
+    // 就回退 TCP，高延迟节点 TCP 窗口受限、下载远慢于全局。谷歌域名已统一
+    // 归「谷歌」组、fake-ip 按域名路由，QUIC 流量与全局同节点同出口；
+    // 出口分散才是之前转圈的根因，已由统一出口+进程规则解决，无需再拦 QUIC
   ];
   for (const svc of AI_SERVICES) {
     for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${svc.name}`);
