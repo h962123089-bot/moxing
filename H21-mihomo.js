@@ -45,7 +45,7 @@ const ICONS = {
   facebook: ICON_BASE + "/facebook.svg",
   whatsapp: ICON_BASE + "/whatsapp.svg",
   otherSocial: ICON_BASE + "/other-social.svg",
-  googlePlay: ICON_BASE + "/google-play.svg",
+  google: ICON_BASE + "/google.svg",
 };
 
 const TEST_URL = "https://www.gstatic.com/generate_204";
@@ -469,12 +469,12 @@ const SOCIAL_SERVICES = [
   ]}
 ];
 
-// Google Play 子组（默认跟随「开发」，可单独选节点）：商店页面 + 下载 CDN 全覆盖，
+// 「谷歌」组（默认跟随主代理，可单独选节点）：Google 全家桶统一出口，含商店页面 + 下载 CDN，
 // 下载走 gvt1/gvt2/gvt3、dl.google.com、android.clients.google.com，以及
 // rr---sn-*.xn--ngstr-lra8j.com（Google 缓存下载域名，googlevideo 别名）；
-// 漏一个下载域名就会落到主代理、与 Play 组出口不一致而转圈/安装失败。
+// 漏一个下载域名就会落到主代理、与谷歌组出口不一致而转圈/安装失败。
 // 注：googlevideo.com 本体与 YouTube 共用，仍归 YouTube 组，不抢。
-const GOOGLE_PLAY = { name: "Google Play", icon: ICONS.googlePlay, test: "https://play.google.com/", domains: [
+const GOOGLE = { name: "谷歌", icon: ICONS.google, test: "https://www.google.com/", domains: [
   "play.google.com", "play.googleapis.com", "play-fe.googleapis.com",
   "android.clients.google.com", "android.apis.google.com", "android.googleapis.com",
   "gvt1.com", "gvt2.com", "gvt3.com", "gvt1-cn.com", "gvt2-cn.com", "ggpht.com",
@@ -488,14 +488,14 @@ const GOOGLE_PLAY = { name: "Google Play", icon: ICONS.googlePlay, test: "https:
   "android-safebrowsing.google.com", "safebrowsing.google.com",
   "update.googleapis.com", "safebrowsing.googleapis.com", "www.googleapis.com",
   "clients.google.com", "fcm.googleapis.com", "firebaseinstallations.googleapis.com",
-  // 全局模式正常、规则模式转圈的根因：Play 相关流量分散在 Play 组（日本）、
+  // 全局模式正常、规则模式转圈的根因：谷歌相关流量分散在原 Play 组（日本）、
   // 开发组 google.com（跟主代理台湾）、广告集 REJECT、cn-ip 直连等多个出口，
-  // 出口不一致下载会话失效。Google 全家桶统一归 Play 组同一出口；
+  // 出口不一致下载会话失效。Google 全家桶统一归「谷歌」组同一出口；
   // Gemini/YouTube 等具体子域规则排在前面，不受影响。
   "google.com", "googleapis.com", "google.dev", "android.com", "1e100.net",
   "googleadservices.com", "doubleclick.net", "googlesyndication.com",
   "google-analytics.com", "googletagmanager.com", "app-measurement.com",
-  "firebaseio.com", "crashlytics.com", "gvt0.com", "gvt1-cn.com"
+  "firebaseio.com", "crashlytics.com", "gvt0.com"
 ]};
 
 const APPS = [
@@ -781,8 +781,8 @@ function main(params) {
     groups.push(selectGroup(svc.name, ["社交", ...appMembers], svc.icon, svc.test));
   }
   groups.push(selectGroup(APPS[1].name, appMembers, APPS[1].icon, APPS[1].test));
-  // Google Play 子组默认跟随开发总组，可单独改地区/节点
-  groups.push(selectGroup(GOOGLE_PLAY.name, ["开发", ...appMembers], GOOGLE_PLAY.icon, GOOGLE_PLAY.test));
+  // 「谷歌」组默认跟随主代理（appMembers 第一项），也可切开发组或单独改地区/节点
+  groups.push(selectGroup(GOOGLE.name, [...appMembers, "开发"], GOOGLE.icon, GOOGLE.test));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
 
   // 规则：局域网直连 → 广告拦截 → 应用分流 → 国内走「国内流量」组（默认直连）→ 其余走兜底
@@ -796,12 +796,12 @@ function main(params) {
     "DOMAIN-SUFFIX,msftncsi.com,DIRECT",
     "DST-PORT,123,DIRECT",
     ...FINANCE_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},国内流量`),
-    // Play 商店/谷歌服务进程全部走 Play 组同一出口（等同全局模式对该应用的效果），
+    // Play 商店/谷歌服务进程全部走「谷歌」组同一出口（等同全局模式对该应用的效果），
     // 排在 QUIC 拦截之前：Play 的 UDP/443 也走代理，不被 REJECT 后回退失败；
     // 不受域名漏网/广告集误杀/cn-ip 直连影响；find-process-mode=strict 才生效
-    "PROCESS-NAME,com.android.vending,Google Play",
-    "PROCESS-NAME,com.google.android.gms,Google Play",
-    "PROCESS-NAME,com.google.android.gsf,Google Play",
+    "PROCESS-NAME,com.android.vending,谷歌",
+    "PROCESS-NAME,com.google.android.gms,谷歌",
+    "PROCESS-NAME,com.google.android.gsf,谷歌",
     // QUIC 拦截：UDP/443 目标先经本地 nameserver 解析（国内 DNS 给 Google 缓存域名
     // 返回国内缓存 IP，与代理出口地区不一致），且不少节点不转发 UDP，
     // 表现为 Play 下载一直转圈 0 B/s；拒绝后应用自动回退 TCP/443
@@ -816,8 +816,8 @@ function main(params) {
   for (const svc of SOCIAL_SERVICES) {
     for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${svc.name}`);
   }
-  // Play 显式规则在 Gemini/YouTube 等具体子域之后、广告规则集之前
-  for (const d of GOOGLE_PLAY.domains) rules.push(`DOMAIN-SUFFIX,${d},${GOOGLE_PLAY.name}`);
+  // 谷歌显式规则在 Gemini/YouTube 等具体子域之后、广告规则集之前
+  for (const d of GOOGLE.domains) rules.push(`DOMAIN-SUFFIX,${d},${GOOGLE.name}`);
   rules.push("RULE-SET,ads,REJECT");
   for (const app of APPS) {
     for (const d of app.domains) rules.push(`DOMAIN-SUFFIX,${d},${app.name}`);
@@ -834,7 +834,7 @@ function main(params) {
     "RULE-SET,facebook-ip,Facebook,no-resolve",
     "RULE-SET,twitter-ip,X,no-resolve",
     "RULE-SET,netflix-ip,Netflix,no-resolve",
-    "RULE-SET,google-ip,Google Play,no-resolve",
+    "RULE-SET,google-ip,谷歌,no-resolve",
     "DOMAIN-SUFFIX,cn,国内流量",
     "RULE-SET,cn-site,国内流量",
     "RULE-SET,cn-ip,国内流量,no-resolve",
