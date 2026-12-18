@@ -487,7 +487,15 @@ const GOOGLE_PLAY = { name: "Google Play", icon: ICONS.googlePlay, test: "https:
   "pki.google.com", "mtalk.google.com",
   "android-safebrowsing.google.com", "safebrowsing.google.com",
   "update.googleapis.com", "safebrowsing.googleapis.com", "www.googleapis.com",
-  "clients.google.com", "fcm.googleapis.com", "firebaseinstallations.googleapis.com"
+  "clients.google.com", "fcm.googleapis.com", "firebaseinstallations.googleapis.com",
+  // 全局模式正常、规则模式转圈的根因：Play 相关流量分散在 Play 组（日本）、
+  // 开发组 google.com（跟主代理台湾）、广告集 REJECT、cn-ip 直连等多个出口，
+  // 出口不一致下载会话失效。Google 全家桶统一归 Play 组同一出口；
+  // Gemini/YouTube 等具体子域规则排在前面，不受影响。
+  "google.com", "googleapis.com", "google.dev", "android.com", "1e100.net",
+  "googleadservices.com", "doubleclick.net", "googlesyndication.com",
+  "google-analytics.com", "googletagmanager.com", "app-measurement.com",
+  "firebaseio.com", "crashlytics.com", "gvt0.com", "gvt1-cn.com"
 ]};
 
 const APPS = [
@@ -505,7 +513,7 @@ const APPS = [
     "github.com", "githubusercontent.com", "githubassets.com", "github.io", "githubcopilot.com",
     "gitlab.com", "docker.com", "docker.io", "dockerusercontent.com", "npmjs.com", "npmjs.org",
     "yarnpkg.com", "pypi.org", "python.org", "kernel.org", "cloudflare.com", "workers.dev", "pages.dev",
-    "google.com", "googleapis.com", "gstatic.com", "google.dev", "android.com", "stackoverflow.com",
+    "stackoverflow.com",
     "jetbrains.com", "go.dev", "golang.org", "rust-lang.org", "apache.org", "maven.org", "gradle.org",
     "vercel.app", "vercel.com", "netlify.app", "netlify.com", "render.com", "railway.app",
     "supabase.co", "supabase.com", "visualstudio.com", "vscode.dev", "jsdelivr.net", "unpkg.com",
@@ -792,9 +800,11 @@ function main(params) {
     // 返回国内缓存 IP，与代理出口地区不一致），且不少节点不转发 UDP，
     // 表现为 Play 下载一直转圈 0 B/s；拒绝后应用自动回退 TCP/443
     "AND,((NETWORK,UDP),(DST-PORT,443)),REJECT",
-    // Play 显式规则排在广告规则集之前，避免宽泛广告集误杀商店/下载域名
-    ...GOOGLE_PLAY.domains.map(d => `DOMAIN-SUFFIX,${d},${GOOGLE_PLAY.name}`),
-    "RULE-SET,ads,REJECT"
+    // Play 商店/谷歌服务进程全部走 Play 组同一出口（等同全局模式对该应用的效果），
+    // 不受域名漏网/广告集误杀/cn-ip 直连影响；find-process-mode=strict 才生效
+    "PROCESS-NAME,com.android.vending,Google Play",
+    "PROCESS-NAME,com.google.android.gms,Google Play",
+    "PROCESS-NAME,com.google.android.gsf,Google Play"
   ];
   for (const svc of AI_SERVICES) {
     for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${svc.name}`);
@@ -805,6 +815,9 @@ function main(params) {
   for (const svc of SOCIAL_SERVICES) {
     for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${svc.name}`);
   }
+  // Play 显式规则在 Gemini/YouTube 等具体子域之后、广告规则集之前
+  for (const d of GOOGLE_PLAY.domains) rules.push(`DOMAIN-SUFFIX,${d},${GOOGLE_PLAY.name}`);
+  rules.push("RULE-SET,ads,REJECT");
   for (const app of APPS) {
     for (const d of app.domains) rules.push(`DOMAIN-SUFFIX,${d},${app.name}`);
   }
@@ -835,7 +848,7 @@ function main(params) {
     ipv6: true,
     "unified-delay": true,
     "tcp-concurrent": true,
-    "find-process-mode": "off",
+    "find-process-mode": "strict",
     profile: { "store-selected": true, "store-fake-ip": true },
     proxies: nodes,
     "proxy-groups": groups,
@@ -864,6 +877,9 @@ function main(params) {
       // 表现为延迟正常但下载转圈；顶层 ipv6 保持 true 不影响节点本身
       ipv6: false,
       "enhanced-mode": "fake-ip",
+      // DNS 查询本身按规则走：fallback 海外 DoH 经代理、国内 DoH 直连；
+      // 不开则 dns.google 直连（国内不可达）导致 Google 域名解析超时/错位
+      "respect-rules": true,
       "fake-ip-range": "198.18.0.1/16",
       "fake-ip-filter": ["*.lan", "*.local", "*.home.arpa", "+.in-addr.arpa", "+.ip6.arpa",
         "+.msftconnecttest.com", "+.msftncsi.com", "captive.apple.com", "+.ntp.org",
@@ -877,17 +893,6 @@ function main(params) {
       "fallback-filter": { geoip: true, "geoip-code": "CN" },
       "nameserver-policy": {
         "+.cn": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
-        // Google/Play 域名本地解析走海外 DoH：国内 DNS 会给下载缓存域名返回
-        // 国内缓存 IP，代理出口在海外时连不上/不下数据（转圈 0 B/s）
-        "+.google.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
-        "+.googleapis.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
-        "+.gvt1.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
-        "+.gvt2.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
-        "+.gvt3.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
-        "+.ggpht.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
-        "+.googleusercontent.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
-        "+.gstatic.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"],
-        "+.xn--ngstr-lra8j.com": ["https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"]
       }
     },
     sniffer: {
