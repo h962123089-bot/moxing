@@ -15,12 +15,3 @@ const FINANCE_DOMAINS = [
   "hzbank.com.cn", "njcb.com.cn", "unionpay.com", "95516.com",
   "alipay.com", "tenpay.com", "mybank.cn", "webank.com"
 ];
-
-const REGIONS = [
-  ["🇭🇰 香港", "Hong Kong", "HongKong", "HKG", "HK"],
-  ["🇹🇼 台湾", "台灣", "Taiwan", "Taipei", "台北", "臺北", "TPE", "Kaohsiung", "高雄", "KHH", "Taichung", "台中", "臺中", "Tainan", "台南", "臺南", "TW"],
-  ["🇲🇴 澳门", "澳門", "Macau", "Macao", "MFM", "MO"],
-  ["🇨🇳 中国大陆", "国内", "回国", "大陆", "China Mainland", "Mainland China", "China", "CHN", "云南", "Yunnan", "内蒙古", "内蒙", "Inner Mongolia", "湖北", "Hubei", "湖南", "Hunan", "河北", "Hebei", "河南", "Henan", "山东", "Shandong", "山西", "Shanxi", "陕西", "Shaanxi", "安徽", "Anhui", "江西", "Jiangxi", "辽宁", "Liaoning", "吉林", "Jilin", "黑龙江", "Heilongjiang", "江苏", "Jiangsu", "浙江", "Zhejiang", "广东", "Guangdong", "广西", "Guangxi", "四川", "Sichuan", "贵州", "Guizhou", "海南", "Hainan", "甘肃", "Gansu", "青海", "Qinghai", "宁夏", "Ningxia", "新疆", "Xinjiang", "西藏", "Tibet", "福建", "Fujian", "北京", "Beijing", "PEK", "PKX", "上海", "Shanghai", "PVG", "SHA", "广州", "Guangzhou", "CAN", "深圳", "Shenzhen", "SZX", "成都", "Chengdu", "CTU", "TFU", "杭州", "Hangzhou", "HGH", "南京", "Nanjing", "NKG", "武汉", "Wuhan", "WUH", "西安", "Xi'an", "XIY", "重庆", "Chongqing", "CKG", "天津", "Tianjin", "TSN", "苏州", "Suzhou", "长沙", "Changsha", "CSX", "郑州", "Zhengzhou", "CGO", "青岛", "Qingdao", "TAO", "厦门", "Xiamen", "XMN", "昆明", "Kunming", "KMG", "大连", "Dalian", "DLC", "宁波", "Ningbo", "NGB", "合肥", "Hefei", "HFE", "福州", "Fuzhou", "FOC", "哈尔滨", "Harbin", "HRB", "济南", "Jinan", "TNA", "沈阳", "Shenyang", "SHE", "长春", "Changchun", "CGQ", "石家庄", "Shijiazhuang", "SJW", "太原", "Taiyuan", "TYN", "南昌", "Nanchang", "KHN", "贵阳", "Guiyang", "KWE", "南宁", "Nanning", "NNG", "兰州", "Lanzhou", "LHW", "海口", "Haikou", "HAK", "乌鲁木齐", "Urumqi", "URC", "呼和浩特", "Hohhot", "HET", "银川", "Yinchuan", "INC", "西宁", "Xining", "XNN", "拉萨", "Lhasa", "LXA", "东莞", "Dongguan", "佛山", "Foshan", "珠海", "Zhuhai", "ZUH", "中山", "Zhongshan", "惠州", "Huizhou", "CN"]
-];
-const OTHER_REGION = "🌍 其他地区";
-const CN_REGION = "🇨🇳 中国大陆";
