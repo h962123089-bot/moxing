@@ -2,8 +2,9 @@
 // 适配 FlClash 0.9.7：节点字段类型归一化（字符串型 port/udp/tls 等转回数字/布尔），顶层只保留脚本生成的键，避免新版逐个报告类型错误。
 // 与 Concord 版同功能，地区组用 mihomo 支持的 url-test（mihomo 不支持 smart）。
 // 设计（参考成熟脚本的服务分组粒度）：主代理/静态/国内流量 + 谷歌/AI/YouTube/Netflix/
-// TikTok/Spotify/流媒体/E-Hentai/Telegram/Meta/X/Discord/社交/GitHub/开发/Microsoft/
-// Apple/Steam/游戏/PayPal/兜底，低倍率/高倍率/家宽有对应节点时才显示；手动选择优先，
+// TikTok/Spotify/E-Hentai/Telegram/Meta/X/Discord/GitHub/Microsoft/Apple/Steam/
+// PayPal/兜底（无流媒体/社交/开发/游戏总组，无专属组的服务跟主代理），
+// 低倍率/高倍率/家宽有对应节点时才显示；手动选择优先，
 // 主代理选地区，各服务组默认跟随主代理（可单独钉地区/节点），地区内部自动选最快节点。
 // 国内流量默认直连；订阅有国内节点时，可在「国内流量」组切到国内节点（免流用户用）。
 // 垃圾节点屏蔽：信息行/过期/剩余流量/官网广告/无效占位/完全重复自动过滤，不误杀正常节点。
@@ -16,7 +17,6 @@ const ICONS = {
   static: ICON_BASE + "/static.svg",
   cn: ICON_BASE + "/cn.svg",
   ai: ICON_BASE + "/ai.svg",
-  streaming: ICON_BASE + "/streaming.svg",
   final: ICON_BASE + "/final.svg",
   google: ICON_BASE + "/google.svg",
   youtube: ICON_BASE + "/youtube.svg",
@@ -28,13 +28,10 @@ const ICONS = {
   meta: ICON_BASE + "/meta.svg",
   x: ICON_BASE + "/x.svg",
   discord: ICON_BASE + "/discord.svg",
-  social: ICON_BASE + "/social.svg",
   github: ICON_BASE + "/github.svg",
-  dev: ICON_BASE + "/dev.svg",
   microsoft: ICON_BASE + "/microsoft.svg",
   apple: ICON_BASE + "/apple.svg",
   steam: ICON_BASE + "/steam.svg",
-  gaming: ICON_BASE + "/gaming.svg",
   paypal: ICON_BASE + "/paypal.svg",
   low: ICON_BASE + "/low.svg",
   premium: ICON_BASE + "/premium.svg",
@@ -504,7 +501,7 @@ const GOOGLE_DOWNLOAD_DOMAINS = [
 ];
 
 const APPS = [
-  { name: "游戏", icon: ICONS.ai, test: "https://store.steampowered.com/", domains: [
+  { name: "游戏域名", icon: ICONS.ai, test: "https://store.steampowered.com/", domains: [
     "steampowered.com", "steamcommunity.com", "steamstatic.com", "steamcontent.com", "epicgames.com",
     "epicgames.dev", "unrealengine.com", "ea.com", "origin.com",
     "ubisoft.com", "battle.net", "blizzard.com", "xbox.com", "xboxlive.com", "playstation.com",
@@ -516,7 +513,7 @@ const APPS = [
     "valvesoftware.com", "steamcdn-a.akamaihd.net", "fortnite.com", "ubi.com",
     "curseforge.com", "modrinth.com", "nexusmods.com", "itch.io", "humblebundle.com"
   ]},
-  { name: "开发", icon: ICONS.ai, test: "https://api.github.com/", domains: [
+  { name: "开发域名", icon: ICONS.ai, test: "https://api.github.com/", domains: [
     "github.com", "githubusercontent.com", "githubassets.com", "github.io", "githubcopilot.com",
     "gitlab.com", "docker.com", "docker.io", "dockerusercontent.com", "npmjs.com", "npmjs.org",
     "yarnpkg.com", "pypi.org", "python.org", "kernel.org", "cloudflare.com", "workers.dev", "pages.dev",
@@ -541,24 +538,24 @@ const PROCESS_RULES = [
   ["com.google.android.apps.bard", "AI"], ["ai.x.grok", "AI"],
   ["com.microsoft.copilot", "AI"], ["ai.perplexity.app.android", "AI"],
   ["com.facebook.stella", "AI"],
-  // 流媒体子组
+  // 流媒体服务组（无总组，无专属组的跟主代理）
   ["com.google.android.youtube", "YouTube"], ["com.netflix.mediaclient", "Netflix"],
   ["com.zhiliaoapp.musically", "TikTok"], ["com.ss.android.ugc.trill", "TikTok"],
-  ["com.spotify.music", "Spotify"], ["com.disney.disneyplus", "流媒体"],
-  ["tv.twitch.android.app", "流媒体"],
-  ["com.amazon.avod.thirdpartyclient", "流媒体"], ["com.hulu.plus", "流媒体"],
-  ["com.crunchyroll.crunchyroid", "流媒体"],
-  // 社交子组（含通话/语音的裸 IP UDP）
+  ["com.spotify.music", "Spotify"], ["com.disney.disneyplus", "主代理"],
+  ["tv.twitch.android.app", "主代理"],
+  ["com.amazon.avod.thirdpartyclient", "主代理"], ["com.hulu.plus", "主代理"],
+  ["com.crunchyroll.crunchyroid", "主代理"],
+  // 社交服务组（含通话/语音的裸 IP UDP；无总组，无专属组的跟主代理）
   ["org.telegram.messenger", "Telegram"], ["org.telegram.messenger.web", "Telegram"],
   ["org.thunderdog.challegram", "Telegram"], ["com.twitter.android", "X"],
   ["com.discord", "Discord"], ["com.instagram.android", "Meta"],
   ["com.instagram.barcelona", "Meta"], ["com.facebook.katana", "Meta"],
   ["com.facebook.lite", "Meta"], ["com.facebook.orca", "Meta"],
   ["com.whatsapp", "Meta"], ["com.whatsapp.w4b", "Meta"],
-  ["com.reddit.frontpage", "社交"], ["com.snapchat.android", "社交"],
-  ["com.pinterest", "社交"], ["com.linkedin.android", "社交"],
-  ["org.thoughtcrime.securesms", "社交"], ["jp.naver.line.android", "社交"],
-  // 游戏 / 开发
+  ["com.reddit.frontpage", "主代理"], ["com.snapchat.android", "主代理"],
+  ["com.pinterest", "主代理"], ["com.linkedin.android", "主代理"],
+  ["org.thoughtcrime.securesms", "主代理"], ["jp.naver.line.android", "主代理"],
+  // 游戏 / 开发（无总组，只有 Steam/GitHub 专属组）
   ["com.valvesoftware.android.steam.community", "Steam"], ["com.github.android", "GitHub"],
   // 谷歌全家桶（含商店/服务框架，等同全局模式对该应用的效果）
   ["com.android.vending", "谷歌"], ["com.google.android.gms", "谷歌"],
@@ -763,10 +760,10 @@ function main(params) {
   const dropFields = ["tun", "external-ui", "external-ui-url"];
   // 节点名撞组名/保留名会让配置引用歧义甚至加载失败，撞了就加后缀
   const RESERVED_NAMES = new Set(["DIRECT", "REJECT", "GLOBAL", "PASS", "COMPATIBLE",
-    "主代理", "静态", "国内流量", "AI", "流媒体", "谷歌", "兜底",
+    "主代理", "静态", "国内流量", "AI", "谷歌", "兜底",
     "YouTube", "Netflix", "TikTok", "Spotify", "E-Hentai", "Telegram", "Meta",
-    "X", "Discord", "社交", "GitHub", "开发", "Microsoft", "Apple", "Steam",
-    "游戏", "PayPal", "自动选择",
+    "X", "Discord", "GitHub", "Microsoft", "Apple", "Steam",
+    "PayPal", "自动选择",
     "家宽节点", "家宽自动", "低倍率节点", "高倍率节点", "低倍率自动", "高倍率自动", OTHER_REGION,
     ...REGIONS.map(r => r[0])]);
   const seen = new Map();
@@ -890,19 +887,15 @@ function main(params) {
     ["Netflix", ICONS.netflix, "https://www.netflix.com/"],
     ["TikTok", ICONS.tiktok, "https://www.tiktok.com/"],
     ["Spotify", ICONS.spotify, "https://open.spotify.com/"],
-    ["流媒体", ICONS.streaming, "https://www.disneyplus.com/"],
     ["E-Hentai", ICONS.ehentai, "https://e-hentai.org/"],
     ["Telegram", ICONS.telegram, "https://api.telegram.org/"],
     ["Meta", ICONS.meta, "https://www.facebook.com/"],
     ["X", ICONS.x, "https://x.com/"],
     ["Discord", ICONS.discord, "https://discord.com/"],
-    ["社交", ICONS.social, "https://www.reddit.com/"],
     ["GitHub", ICONS.github, "https://api.github.com/"],
-    ["开发", ICONS.dev, "https://registry.npmjs.org/"],
     ["Microsoft", ICONS.microsoft, "https://www.microsoft.com/"],
     ["Apple", ICONS.apple, "https://www.apple.com/"],
     ["Steam", ICONS.steam, "https://store.steampowered.com/"],
-    ["游戏", ICONS.gaming, "https://www.epicgames.com/"],
     ["PayPal", ICONS.paypal, "https://www.paypal.com/"]
   ];
   for (const [name, icon, test] of SERVICE_GROUPS) {
@@ -951,13 +944,13 @@ function main(params) {
   const STREAMING_GROUP = { "YouTube": "YouTube", "Netflix": "Netflix", "TikTok": "TikTok",
     "Spotify": "Spotify", "E-Hentai": "E-Hentai" };
   for (const svc of STREAMING_SERVICES) {
-    const grp = STREAMING_GROUP[svc.name] || "流媒体"; // Disney+/Twitch/其他流媒体归「流媒体」
+    const grp = STREAMING_GROUP[svc.name] || "主代理"; // 无流媒体总组：Disney+/Twitch/其他流媒体跟主代理
     for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${grp}`);
   }
   const SOCIAL_GROUP = { "Telegram": "Telegram", "X": "X", "Discord": "Discord",
     "Instagram": "Meta", "Facebook": "Meta", "WhatsApp": "Meta" };
   for (const svc of SOCIAL_SERVICES) {
-    const grp = SOCIAL_GROUP[svc.name] || "社交"; // Reddit/Line/Signal 等归「社交」
+    const grp = SOCIAL_GROUP[svc.name] || "主代理"; // 无社交总组：Reddit/Line/Signal 等跟主代理
     for (const d of svc.domains) rules.push(`DOMAIN-SUFFIX,${d},${grp}`);
   }
   // 谷歌显式规则在 Gemini/YouTube 等具体子域之后、广告规则集之前
@@ -967,10 +960,10 @@ function main(params) {
   for (const [pkg, grp] of PROCESS_RULES) rules.push(`PROCESS-NAME,${pkg},${grp}`);
   for (const app of APPS) {
     for (const d of app.domains) {
-      // Steam/GitHub 单独成组，其余游戏归「游戏」、其余开发归「开发」
-      const grp = app.name === "游戏"
-        ? (/steam|valvesoftware/.test(d) ? "Steam" : "游戏")
-        : (/^github/.test(d) ? "GitHub" : "开发");
+      // 无游戏/开发总组：Steam/GitHub 单独成组，其余游戏/开发域名跟主代理
+      const grp = app.name === "游戏域名"
+        ? (/steam|valvesoftware/.test(d) ? "Steam" : "主代理")
+        : (/^github/.test(d) ? "GitHub" : "主代理");
       rules.push(`DOMAIN-SUFFIX,${d},${grp}`);
     }
   }
