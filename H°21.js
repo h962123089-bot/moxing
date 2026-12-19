@@ -286,6 +286,7 @@ const JUNK_PATTERNS = [
   /(距离|距離|距)\s*(套餐|订阅|訂閱)?\s*(到期|过期|過期|失效)/, /(到期|过期|過期)\s*(剩余|剩餘)/,
   /(剩余|剩餘)\s*(天数|天數)\s*[:：]?\s*\d/, /(有效期|套餐)\s*(剩余|剩餘)/,
   /\b(remaining|used|total)\s+(traffic|data|bandwidth)\b/i,
+  /^(traffic|expire|expiry|used|remaining|total)\s*[:：]/i,
   /\b(traffic|data)\s+(remaining|used|left)\b/i,
   // 到期/过期/失效
   /(到期|过期|過期)(时间|時間|日期|日)?\s*[:：]?\s*20\d\d/, /(到期|过期|過期)(时间|時間|日期|日)?\s*[:：]\s*\d/, /(套餐|订阅|訂閱|账号|帳號)(到期|过期|過期)/,
@@ -920,8 +921,11 @@ function main(params) {
   if (Object.keys(privPolicy).length) out.dns["proxy-server-nameserver-policy"] = privPolicy;
   const PUBLIC_DNS = /223\.5\.5\.5|119\.29\.29\.29|114\.114|8\.8\.8\.8|8\.8\.4\.4|1\.1\.1\.1|1\.0\.0\.1|alidns|doh\.pub|dns\.google|cloudflare|quad9|opendns|adguard/i;
   const origProxyDns = origDns["proxy-server-nameserver"];
-  if (Array.isArray(origProxyDns) && origProxyDns.some(x => !PUBLIC_DNS.test(String(x)))) {
-    out.dns["proxy-server-nameserver"] = origProxyDns;
+  // 只保留真正的私有节点 DNS；回环/内网地址（如 subconverter 模板的 udp://127.0.0.1:7874）
+  // 在手机上没有服务监听，保留会导致节点域名解析失败、全部超时
+  const LOOPBACK_DNS = /(^|[/@])(127\.\d+\.\d+\.\d+|0\.0\.0\.0|localhost|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)([:/#]|$)/i;
+  if (Array.isArray(origProxyDns) && origProxyDns.some(x => !PUBLIC_DNS.test(String(x)) && !LOOPBACK_DNS.test(String(x)))) {
+    out.dns["proxy-server-nameserver"] = origProxyDns.filter(x => !LOOPBACK_DNS.test(String(x)));
   }
   if (params.hosts && typeof params.hosts === "object") {
     for (const [k, v] of Object.entries(params.hosts)) {
