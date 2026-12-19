@@ -557,6 +557,8 @@ function isUsableNode(n) {
     if (n.type !== "hysteria") return false;
   }
   if (n.type === "wireguard" && !n["public-key"] && !Array.isArray(n.peers)) return false;
+  // REALITY 不支持 ws 传输，这类节点内核直接报错且连不上，过滤掉
+  if (n["reality-opts"] && String(n.network || "").toLowerCase() === "ws") return false;
   return true;
 }
 function udpScore(n) {
