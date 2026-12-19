@@ -529,6 +529,8 @@ function normalizeNode(raw) {
     }
   };
   walk(node);
+  for (const f of ["username","password","uuid","psk","auth-str","private-key","public-key","pre-shared-key","token"])
+    if (node[f] !== undefined && node[f] !== null && typeof node[f] !== "string") node[f] = String(node[f]);
   node.name = String(node.name || "").replace(/[\u200b-\u200f\ufeff\u00ad]/g, "").replace(/\s+/g, " ").trim();
   node.type = String(node.type || "").trim().toLowerCase();
   node.server = String(node.server || "").trim();
@@ -672,9 +674,33 @@ function main(params) {
       residential: isResidentialName(name), udp: udpScore(node) });
   }
   if (!nodes.length) throw new Error("H°21: 过滤后没有可用节点");
+  const scriptGroups = new Set(["主代理","静态","国内流量","兜底","自动选择","GLOBAL",
+    ...SERVICES.map(x => x[0])]);
+  for (const n of nodes) { const m = meta.get(n.name);
+    if (m.mult < 1 || (/低倍/.test(n.name) && m.mult <= 1)) scriptGroups.add("低倍率节点"), scriptGroups.add("低倍率自动");
+    if (m.mult > 1 || (/高倍/.test(n.name) && m.mult >= 1)) scriptGroups.add("高倍率节点"), scriptGroups.add("高倍率自动");
+    if (m.residential) scriptGroups.add("家宽节点"), scriptGroups.add("家宽自动"); }
+  for (const n of nodes) scriptGroups.add(meta.get(n.name).region), scriptGroups.add(`${meta.get(n.name).region}·自动`);
+  const origGroups = new Map();
+  for (const g of (Array.isArray(params["proxy-groups"]) ? params["proxy-groups"] : []))
+    if (g && typeof g.name === "string" && Array.isArray(g.proxies)) origGroups.set(g.name.trim(), g.proxies);
+  const extraGroups = [], extraNames = new Set();
   for (const n of nodes) {
-    const d = n["dialer-proxy"];
-    if (d) { const t = rename.get(d); if (t && t !== n.name) n["dialer-proxy"] = t; else delete n["dialer-proxy"]; }
+    const d = typeof n["dialer-proxy"] === "string" ? n["dialer-proxy"].trim() : n["dialer-proxy"];
+    if (!d) { delete n["dialer-proxy"]; continue; }
+    const t = rename.get(d);
+    if (t && t !== n.name) { n["dialer-proxy"] = t; continue; }
+    if (scriptGroups.has(d)) { n["dialer-proxy"] = d; continue; }
+    if (origGroups.has(d) && !RESERVED.has(d)) {
+      if (!extraNames.has(d)) {
+        const members = [...new Set(origGroups.get(d).map(m =>
+          rename.get(String(m).trim()) || (scriptGroups.has(String(m).trim()) ? String(m).trim() : null)
+        ).filter(m => m && m !== n.name))];
+        if (members.length) { extraGroups.push({ name: d, type: "select", proxies: members, hidden: true }); extraNames.add(d); }
+      }
+      if (extraNames.has(d)) { n["dialer-proxy"] = d; continue; }
+    }
+    delete n["dialer-proxy"];
   }
   const names = nodes.map(n => n.name);
   const byRegion = new Map();
@@ -695,7 +721,7 @@ function main(params) {
     const udpOk = base.filter(n => meta.get(n).udp > 0);
     return udpOk.length ? udpOk : base;
   };
-  const groups = [];
+  const groups = [...extraGroups];
   // 地区组：select 外壳（可手动钉节点），第一项自动池（url-test）
   for (const r of regionNames) {
     const all = byRegion.get(r), autoName = `${r}·自动`;
