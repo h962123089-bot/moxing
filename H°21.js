@@ -6,6 +6,16 @@
 // 手动选择永远最外层，不被自动选优覆盖。国内流量默认直连，可切国内节点（免流）。
 // 垃圾节点屏蔽、247 地区识别、银行真 IP 直连、TG 裸 IP 前置、谷歌统一出口。
 // 用法：在支持 JS 覆写的客户端填入本脚本链接，刷新订阅即可。
+//
+// 【内核版本要求】脚本不检测版本，但以下配置语法需要足够新的 mihomo：
+//   - fake-ip-filter 里的 "rule-set:xxx"  → 要求最高，需较新内核（老内核直接解析失败）
+//   - nameserver-policy 里的 "rule-set:xxx" → 同样需较新内核
+//   - empty-fallback / exclude-type        → 约 v1.19+
+//   - direct-nameserver / direct-nameserver-follow-policy → 约 v1.19+
+//   - providers 的 mrs 规则集               → v1.18+
+//   - tcp-concurrent / unified-delay / keep-alive-idle → 主流版本均支持
+// 综合建议：mihomo v1.19 或更新的内核。若加载后报解析错误，优先怀疑上面带
+// ★ 的两条 rule-set: 语法。
 
 const FINANCE_DOMAINS = [
   "icbc.com.cn", "ccb.com", "abchina.com", "bankcomm.com", "boc.cn",
@@ -552,10 +562,14 @@ function isUsableNode(n) {
   if (!Number.isInteger(n.port) || n.port < 1 || n.port > 65535) return false;
   if (!/[0-9A-Za-z\u4e00-\u9fff]/.test(n.name)) return false;
   if (JUNK_PATTERNS.some(re => re.test(n.name))) return false;
-  const req = REQUIRED[n.type];
-  if (req && req.some(f => n[f] === undefined || n[f] === null || String(n[f]).trim() === "")) {
-    if (!(n.type === "hysteria" && (n["auth-str"] || n.password))) return false;
-    if (n.type !== "hysteria") return false;
+  // hysteria v1 的认证字段是 auth-str（旧写法 auth_str），REQUIRED 里留空，
+  // 必须单独校验，否则「auth-str 缺失」的坏节点会被整体放行
+  if (n.type === "hysteria") {
+    const auth = n["auth-str"] ?? n.auth_str ?? n.password;
+    if (auth === undefined || auth === null || String(auth).trim() === "") return false;
+  } else {
+    const req = REQUIRED[n.type];
+    if (req && req.some(f => n[f] === undefined || n[f] === null || String(n[f]).trim() === "")) return false;
   }
   if (n.type === "wireguard" && !n["public-key"] && !Array.isArray(n.peers)) return false;
   // REALITY 不支持 ws 传输，这类节点内核直接报错且连不上，过滤掉
@@ -641,7 +655,11 @@ const isResidentialName = n => /家宽|住宅|家庭宽带|原生\s*IP|residenti
 function autoPool(name, members) {
   const g = { name, type: "url-test", proxies: members,
     hidden: true, url: TEST_URL, interval: 600, tolerance: 50, lazy: true,
-    timeout: 5000, "max-failed-times": 3, "expected-status": 200,
+    timeout: 5000, "max-failed-times": 3,
+    // 用数组而非 "200-399" 区间字符串：全版本 mihomo 都认整数数组，
+    // 区间字符串要较新版本才支持。chatgpt.com 常回 403/503，google.com 和
+    // paypal.com 回 302，只认 200 会让整池判死（empty-fallback 之后直接 REJECT）
+    "expected-status": [200, 201, 204, 206, 301, 302, 307, 308, 403, 503],
     "empty-fallback": "REJECT", "exclude-type": "DIRECT" };
   return g;
 }
@@ -793,20 +811,14 @@ function main(params) {
     "RULE-SET,ads,REJECT",
     "DOMAIN-SUFFIX,google.cn,谷歌",
     "DOMAIN-SUFFIX,googleapis.cn,谷歌",
-    "DOMAIN-SUFFIX,gstatic.cn,谷歌",
-    "DOMAIN-SUFFIX,cn,国内流量",
-    "RULE-SET,geolocation-cn,国内流量",
-    "RULE-SET,cn-site,国内流量",
-    "RULE-SET,apple-cn,国内流量",
-    "RULE-SET,microsoft-cn,国内流量",
-    "RULE-SET,games-cn,国内流量",
-    "RULE-SET,games-download-cn,国内流量"
+    "DOMAIN-SUFFIX,gstatic.cn,谷歌"
   ];
-  for (const [, , , , , ipSet] of SERVICES) {
-    if (ipSet) rules.push(`RULE-SET,${ipSet},${SERVICES.find(s => s[5] === ipSet)[0]},no-resolve`);
-  }
-  rules.push("RULE-SET,cn-ip,国内流量,no-resolve");
-  // 显式域名：AI/YouTube 在谷歌之前（Gemini/YouTube 子域不被谷歌宽泛规则抢）
+  // ★ 顺序关键：显式域名 + 各服务 site 规则集必须在 geolocation-cn / cn-site 之前。
+  // cn-site(geosite/cn.mrs) 收着 google.cn、apple.com.cn、microsoft.com(CN) 等
+  // 「海外服务在国内的站点」，一旦排在这些显式规则前面，会把它们整片截到
+  // 「国内流量」组，服务分流规则形同虚设。
+  // 相对次序保持：AI → YouTube → 谷歌 → 其余服务（Gemini/YouTube 子域不被
+  // google.com 这类宽泛规则抢走）。
   const explicitOrder = ["AI", "YouTube", "谷歌", ...SERVICES.map(s => s[0]).filter(n => !["AI","YouTube","谷歌"].includes(n))];
   for (const name of explicitOrder) {
     const domains = name === "谷歌" ? GOOGLE.domains : (DOMAIN_MAP.get(name) || []);
@@ -815,9 +827,24 @@ function main(params) {
   for (const [name, , , , siteSet] of SERVICES) {
     if (siteSet) rules.push(`RULE-SET,${siteSet},${name}`);
   }
+  rules.push(
+    "DOMAIN-SUFFIX,cn,国内流量",
+    "RULE-SET,geolocation-cn,国内流量",
+    "RULE-SET,cn-site,国内流量",
+    "RULE-SET,apple-cn,国内流量",
+    "RULE-SET,microsoft-cn,国内流量",
+    "RULE-SET,games-cn,国内流量",
+    "RULE-SET,games-download-cn,国内流量"
+  );
+  for (const [, , , , , ipSet] of SERVICES) {
+    if (ipSet) rules.push(`RULE-SET,${ipSet},${SERVICES.find(s => s[5] === ipSet)[0]},no-resolve`);
+  }
+  rules.push("RULE-SET,cn-ip,国内流量,no-resolve");
   // 进程规则最后（MATCH 前）：只有域名/IP 都没命中的连接才查进程
   for (const [pkg, grp] of PROCESS_RULES) rules.push(`PROCESS-NAME,${pkg},${grp}`);
-  rules.push("MATCH,主代理", "NETWORK,UDP,REJECT");
+  // NETWORK,UDP,REJECT 是终止型（无目标组）规则，必须排在 MATCH 之前，
+  // 否则永远轮不到它。注意：这条会拦掉一切未被上面的规则命中的 UDP 流量。
+  rules.push("NETWORK,UDP,REJECT", "MATCH,主代理");
 
   const providers = {
     "private-site": ruleSet("geosite/private.mrs", "domain"),
@@ -884,8 +911,10 @@ function main(params) {
       "default-nameserver": ["223.5.5.5", "119.29.29.29"],
       // 海外解析走 DoH 经主代理（TCP，可靠；明文 UDP 经代理常被节点拒/超时）
       nameserver: ["https://1.1.1.1/dns-query#主代理", "https://8.8.8.8/dns-query#主代理"],
-      "proxy-server-nameserver": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT"],
-      "direct-nameserver": ["223.5.5.5#DIRECT", "119.29.29.29#DIRECT"],
+      // 纯 IP 的 nameserver 不需要 #策略后缀（# 只对 DoH/DoT 这类 URL 有意义），
+      // 而且这两个键本身固定走直连；去掉可避免部分内核把它当 URL 解析报错
+      "proxy-server-nameserver": ["223.5.5.5", "119.29.29.29"],
+      "direct-nameserver": ["223.5.5.5", "119.29.29.29"],
       "direct-nameserver-follow-policy": true,
       "nameserver-policy": {
         "rule-set:cn-site": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
