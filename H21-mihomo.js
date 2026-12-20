@@ -483,7 +483,7 @@ const PROCESS_RULES = [
 // 只有未知域名/裸 IP 才查进程归组，这是与旧版最大的速度差之一。
 const CORE = "mihomo"; // concord | mihomo
 const ICON_BASE = "https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@main/icons";
-const icon = n => `${ICON_BASE}/${n}.svg?v=5`;
+const icon = n => `${ICON_BASE}/${n}.svg?v=6`;
 const ICONS = { proxy: icon("proxy"), static: icon("static"), cn: icon("cn"),
   ai: icon("ai"), final: icon("final"), google: icon("google"),
   youtube: icon("youtube"), netflix: icon("netflix"), tiktok: icon("tiktok"),
