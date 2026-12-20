@@ -498,7 +498,7 @@ const DOMAIN_MAP = new Map(SERVICE_DOMAINS);
 // 服务注册表：[组名, 图标, 测速, 默认地区偏好, 域名规则集, IP规则集]
 const SERVICES = [
   ["谷歌", ICONS.google, "https://www.google.com/", [JP, SG, KR, US], "google-site", "google-ip"],
-  ["AI", ICONS.ai, "https://chatgpt.com/", [US, JP, SG, TW, KR], "ai-site", null],
+  ["AI", ICONS.ai, "https://chatgpt.com/", [US, JP, SG, KR], "ai-site", null],
   ["YouTube", ICONS.youtube, "https://www.youtube.com/", [JP, SG, KR, US], "youtube-site", null],
   ["Netflix", ICONS.netflix, "https://www.netflix.com/", [JP, SG, KR, US], "netflix-site", "netflix-ip"],
   ["TikTok", ICONS.tiktok, "https://www.tiktok.com/", [JP, KR, SG, US], "tiktok-site", null],
@@ -755,13 +755,14 @@ function main(params) {
   if (lowNodes.length) groups.push(autoPool("低倍率自动", poolMembers(lowNodes)));
   if (premiumNodes.length) groups.push(autoPool("高倍率自动", premiumNodes));
   if (residentialNodes.length) groups.push(autoPool("家宽自动", poolMembers(residentialNodes)));
-  const autoAll = names.filter(n => meta.get(n).region !== CN_REGION);
+  const autoAll = names.filter(n => ![CN_REGION, HK, TW].includes(meta.get(n).region));
   groups.push(autoPool("自动选择", poolMembers(autoAll.length ? autoAll : names)));
   const poolOptions = ["自动选择",
     ...(residentialNodes.length ? ["家宽节点"] : []),
     ...(lowNodes.length ? ["低倍率节点"] : []),
     ...(premiumNodes.length ? ["高倍率节点"] : []), "静态"];
-  const mainMembers = [...regionNames, ...poolOptions];
+  const mainPref = [JP, SG, KR, US].find(r => regionNames.includes(r));
+  const mainMembers = mainPref ? [mainPref, ...regionNames.filter(r => r !== mainPref), ...poolOptions] : [...regionNames, ...poolOptions];
   const appMembers = ["主代理", ...regionNames, ...poolOptions];
   groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
   const staticOrder = [...names].sort((a, b) =>
