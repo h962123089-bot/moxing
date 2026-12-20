@@ -844,7 +844,7 @@ function main(params) {
   for (const [pkg, grp] of PROCESS_RULES) rules.push(`PROCESS-NAME,${pkg},${grp}`);
   // NETWORK,UDP,REJECT 是终止型（无目标组）规则，必须排在 MATCH 之前，
   // 否则永远轮不到它。注意：这条会拦掉一切未被上面的规则命中的 UDP 流量。
-  rules.push("MATCH,主代理");
+  rules.push("MATCH,兜底");
 
   const providers = {
     "private-site": ruleSet("geosite/private.mrs", "domain"),
