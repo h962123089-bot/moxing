@@ -1,0 +1,1081 @@
+mode: rule
+log-level: warning
+ipv6: true
+unified-delay: true
+tcp-concurrent: true
+keep-alive-interval: 45
+keep-alive-idle: 45
+find-process-mode: strict
+profile:
+  store-selected: true
+  store-fake-ip: true
+ntp:
+  enable: true
+  write-to-system: false
+  server: ntp.aliyun.com
+  port: 123
+  interval: 360
+hosts:
+  services.googleapis.cn: services.googleapis.com
+  dns.google:
+  - 8.8.8.8
+  - 8.8.4.4
+  cloudflare-dns.com:
+  - 1.1.1.1
+  - 1.0.0.1
+  doh.pub:
+  - 1.12.12.12
+  - 120.53.53.53
+  dns.alidns.com:
+  - 223.5.5.5
+  - 223.6.6.6
+  +.mcdn.bilivideo.com:
+  - 0.0.0.0
+  +.mcdn.bilivideo.cn:
+  - 0.0.0.0
+  +.edge.mountaintoys.cn:
+  - 0.0.0.0
+  +.h2.smtcdns.net:
+  - 0.0.0.0
+proxies:
+- name: 🇯🇵 日本 01
+  type: trojan
+  server: jp1.testnode.net
+  port: 443
+  password: YOUR_PASSWORD
+proxy-groups:
+- name: 🇯🇵 日本·自动
+  type: url-test
+  proxies:
+  - 🇯🇵 日本 01
+  hidden: true
+  url: https://www.apple.com/library/test/success.html
+  interval: 600
+  tolerance: 50
+  lazy: true
+  timeout: 5000
+  max-failed-times: 3
+  expected-status: 200-503
+  empty-fallback: REJECT
+  exclude-type: DIRECT
+- name: 🇯🇵 日本
+  type: select
+  proxies:
+  - 🇯🇵 日本·自动
+  - 🇯🇵 日本 01
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/proxy.svg?v=6
+  url: https://www.apple.com/library/test/success.html
+  hidden: true
+- name: 自动选择
+  type: url-test
+  proxies:
+  - 🇯🇵 日本 01
+  hidden: true
+  url: https://www.apple.com/library/test/success.html
+  interval: 600
+  tolerance: 50
+  lazy: true
+  timeout: 5000
+  max-failed-times: 3
+  expected-status: 200-503
+  empty-fallback: REJECT
+  exclude-type: DIRECT
+- name: 主代理
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/proxy.svg?v=6
+  url: https://www.apple.com/library/test/success.html
+- name: 静态
+  type: select
+  proxies:
+  - 🇯🇵 日本 01
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/static.svg?v=6
+  url: https://www.apple.com/library/test/success.html
+- name: 国内流量
+  type: select
+  proxies:
+  - DIRECT
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/cn.svg?v=6
+  url: https://www.baidu.com/
+- name: 谷歌
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/google.svg?v=6
+  url: https://www.google.com/
+- name: AI
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/ai.svg?v=6
+  url: https://chatgpt.com/
+- name: YouTube
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/youtube.svg?v=6
+  url: https://www.youtube.com/
+- name: Netflix
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/netflix.svg?v=6
+  url: https://www.netflix.com/
+- name: TikTok
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/tiktok.svg?v=6
+  url: https://www.tiktok.com/
+- name: Spotify
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/spotify.svg?v=6
+  url: https://open.spotify.com/
+- name: E-Hentai
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/ehentai.svg?v=6
+  url: https://e-hentai.org/
+- name: Telegram
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/telegram.svg?v=6
+  url: https://api.telegram.org/
+- name: Meta
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/meta.svg?v=6
+  url: https://www.facebook.com/
+- name: X
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/x.svg?v=6
+  url: https://x.com/
+- name: Discord
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/discord.svg?v=6
+  url: https://discord.com/
+- name: GitHub
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/github.svg?v=6
+  url: https://api.github.com/
+- name: Microsoft
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/microsoft.svg?v=6
+  url: https://www.microsoft.com/
+- name: Apple
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/apple.svg?v=6
+  url: https://www.apple.com/
+- name: Steam
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/steam.svg?v=6
+  url: https://store.steampowered.com/
+- name: PayPal
+  type: select
+  proxies:
+  - 🇯🇵 日本
+  - 主代理
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/paypal.svg?v=6
+  url: https://www.paypal.com/
+- name: 兜底
+  type: select
+  proxies:
+  - 主代理
+  - 🇯🇵 日本
+  - 自动选择
+  - 静态
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/final.svg?v=6
+  url: https://www.apple.com/library/test/success.html
+- name: GLOBAL
+  type: select
+  proxies:
+  - 主代理
+  - 静态
+  - 国内流量
+  - 谷歌
+  - AI
+  - YouTube
+  - Netflix
+  - TikTok
+  - Spotify
+  - E-Hentai
+  - Telegram
+  - Meta
+  - X
+  - Discord
+  - GitHub
+  - Microsoft
+  - Apple
+  - Steam
+  - PayPal
+  - 兜底
+  - 🇯🇵 日本
+  icon: https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@39228e6af3bb26f1bda73ae7756c161f13cd56c0/icons/proxy.svg?v=6
+  url: https://www.apple.com/library/test/success.html
+  hidden: true
+rule-providers:
+  private-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/private.mrs
+    path: ./ruleset/geosite-private.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  private-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/private.mrs
+    path: ./ruleset/geoip-private.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  ads:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-ads-all.mrs
+    path: ./ruleset/geosite-category-ads-all.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  geolocation-cn:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/geolocation-cn.mrs
+    path: ./ruleset/geosite-geolocation-cn.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  cn-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/cn.mrs
+    path: ./ruleset/geosite-cn.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  apple-cn:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/apple@cn.mrs
+    path: ./ruleset/geosite-apple@cn.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  microsoft-cn:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/microsoft@cn.mrs
+    path: ./ruleset/geosite-microsoft@cn.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  games-cn:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-games@cn.mrs
+    path: ./ruleset/geosite-category-games@cn.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  games-download-cn:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-game-platforms-download@cn.mrs
+    path: ./ruleset/geosite-category-game-platforms-download@cn.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  cn-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/cn.mrs
+    path: ./ruleset/geoip-cn.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  fakeip-filter:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/fakeip-filter.mrs
+    path: ./ruleset/geosite-fakeip-filter.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  ai-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-ai-!cn.mrs
+    path: ./ruleset/geosite-category-ai-!cn.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  youtube-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/youtube.mrs
+    path: ./ruleset/geosite-youtube.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  netflix-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/netflix.mrs
+    path: ./ruleset/geosite-netflix.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  tiktok-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/tiktok.mrs
+    path: ./ruleset/geosite-tiktok.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  spotify-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/spotify.mrs
+    path: ./ruleset/geosite-spotify.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  telegram-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/telegram.mrs
+    path: ./ruleset/geosite-telegram.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  facebook-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/facebook.mrs
+    path: ./ruleset/geosite-facebook.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  twitter-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/twitter.mrs
+    path: ./ruleset/geosite-twitter.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  discord-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/discord.mrs
+    path: ./ruleset/geosite-discord.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  github-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/github.mrs
+    path: ./ruleset/geosite-github.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  microsoft-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/microsoft.mrs
+    path: ./ruleset/geosite-microsoft.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  apple-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/apple.mrs
+    path: ./ruleset/geosite-apple.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  steam-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/steam.mrs
+    path: ./ruleset/geosite-steam.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  google-site:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/google.mrs
+    path: ./ruleset/geosite-google.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  telegram-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/telegram.mrs
+    path: ./ruleset/geoip-telegram.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  facebook-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/facebook.mrs
+    path: ./ruleset/geoip-facebook.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  twitter-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/twitter.mrs
+    path: ./ruleset/geoip-twitter.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  netflix-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/netflix.mrs
+    path: ./ruleset/geoip-netflix.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+  google-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/google.mrs
+    path: ./ruleset/geoip-google.mrs
+    interval: 86400
+    etag-support: true
+    proxy: DIRECT
+rules:
+- RULE-SET,private-site,DIRECT
+- RULE-SET,private-ip,DIRECT,no-resolve
+- IP-CIDR,149.154.160.0/20,Telegram,no-resolve
+- IP-CIDR,91.108.4.0/22,Telegram,no-resolve
+- IP-CIDR,91.108.8.0/21,Telegram,no-resolve
+- IP-CIDR,91.108.16.0/21,Telegram,no-resolve
+- IP-CIDR,91.108.56.0/22,Telegram,no-resolve
+- IP-CIDR,95.161.64.0/20,Telegram,no-resolve
+- IP-CIDR,185.76.151.0/24,Telegram,no-resolve
+- IP-CIDR,91.105.192.0/23,Telegram,no-resolve
+- IP-CIDR6,2001:67c:4e8::/48,Telegram,no-resolve
+- IP-CIDR6,2001:b28:f23c::/47,Telegram,no-resolve
+- IP-CIDR6,2001:b28:f23f::/48,Telegram,no-resolve
+- IP-CIDR6,2a0a:f280::/32,Telegram,no-resolve
+- DOMAIN-SUFFIX,push.apple.com,DIRECT
+- DOMAIN,captive.apple.com,DIRECT
+- DOMAIN-SUFFIX,msftconnecttest.com,DIRECT
+- DOMAIN-SUFFIX,msftncsi.com,DIRECT
+- DST-PORT,123,DIRECT
+- DOMAIN-SUFFIX,icbc.com.cn,国内流量
+- DOMAIN-SUFFIX,ccb.com,国内流量
+- DOMAIN-SUFFIX,abchina.com,国内流量
+- DOMAIN-SUFFIX,bankcomm.com,国内流量
+- DOMAIN-SUFFIX,boc.cn,国内流量
+- DOMAIN-SUFFIX,psbc.com,国内流量
+- DOMAIN-SUFFIX,cmbchina.com,国内流量
+- DOMAIN-SUFFIX,spdb.com.cn,国内流量
+- DOMAIN-SUFFIX,cib.com.cn,国内流量
+- DOMAIN-SUFFIX,cebbank.com,国内流量
+- DOMAIN-SUFFIX,cmbc.com.cn,国内流量
+- DOMAIN-SUFFIX,citicbank.com,国内流量
+- DOMAIN-SUFFIX,pingan.com,国内流量
+- DOMAIN-SUFFIX,hxb.com.cn,国内流量
+- DOMAIN-SUFFIX,cgbchina.com.cn,国内流量
+- DOMAIN-SUFFIX,bankofbeijing.com.cn,国内流量
+- DOMAIN-SUFFIX,bankofshanghai.com,国内流量
+- DOMAIN-SUFFIX,jsbchina.cn,国内流量
+- DOMAIN-SUFFIX,nbcb.com.cn,国内流量
+- DOMAIN-SUFFIX,hzbank.com.cn,国内流量
+- DOMAIN-SUFFIX,njcb.com.cn,国内流量
+- DOMAIN-SUFFIX,unionpay.com,国内流量
+- DOMAIN-SUFFIX,95516.com,国内流量
+- DOMAIN-SUFFIX,alipay.com,国内流量
+- DOMAIN-SUFFIX,tenpay.com,国内流量
+- DOMAIN-SUFFIX,mybank.cn,国内流量
+- DOMAIN-SUFFIX,webank.com,国内流量
+- DOMAIN-SUFFIX,ip-api.com,主代理
+- DOMAIN-SUFFIX,ipapi.co,主代理
+- DOMAIN-SUFFIX,ipinfo.io,主代理
+- DOMAIN-SUFFIX,ifconfig.me,主代理
+- DOMAIN-SUFFIX,ifconfig.co,主代理
+- DOMAIN-SUFFIX,ip.sb,主代理
+- DOMAIN-SUFFIX,api.ipify.org,主代理
+- DOMAIN-SUFFIX,ipify.org,主代理
+- DOMAIN-SUFFIX,myip.ipip.net,主代理
+- DOMAIN-SUFFIX,ipip.net,主代理
+- DOMAIN-SUFFIX,ipwho.is,主代理
+- DOMAIN-SUFFIX,ip-api.io,主代理
+- DOMAIN-SUFFIX,reallyfreegeoip.org,主代理
+- DOMAIN-SUFFIX,freegeoip.app,主代理
+- DOMAIN-SUFFIX,ipgeolocation.io,主代理
+- DOMAIN-SUFFIX,ipregistry.co,主代理
+- DOMAIN-SUFFIX,ipdata.co,主代理
+- DOMAIN-SUFFIX,ip2location.io,主代理
+- DOMAIN-SUFFIX,ipapi.com,主代理
+- DOMAIN-SUFFIX,ipstack.com,主代理
+- DOMAIN-SUFFIX,ipcheck.ing,主代理
+- DOMAIN-SUFFIX,ipcheck.org,主代理
+- DOMAIN-SUFFIX,ipleak.net,主代理
+- DOMAIN-SUFFIX,browserleaks.com,主代理
+- DOMAIN-SUFFIX,cloudflare.com,主代理
+- DOMAIN-SUFFIX,checkip.amazonaws.com,主代理
+- DOMAIN-SUFFIX,icanhazip.com,主代理
+- DOMAIN-SUFFIX,ident.me,主代理
+- DOMAIN-SUFFIX,wtfismyip.com,主代理
+- DOMAIN-SUFFIX,ip.3322.net,主代理
+- DOMAIN-SUFFIX,cip.cc,主代理
+- DOMAIN-SUFFIX,ip.cn,主代理
+- DOMAIN-SUFFIX,ipaddress.com,主代理
+- DOMAIN-SUFFIX,whatismyipaddress.com,主代理
+- DOMAIN-SUFFIX,ipchicken.com,主代理
+- DOMAIN-SUFFIX,ip-location.net,主代理
+- DOMAIN-SUFFIX,db-ip.com,主代理
+- DOMAIN-SUFFIX,maxmind.com,主代理
+- DOMAIN-SUFFIX,proxycheck.io,主代理
+- DOMAIN-SUFFIX,scamalytics.com,主代理
+- DOMAIN-SUFFIX,ipqualityscore.com,主代理
+- RULE-SET,ads,REJECT
+- DOMAIN-SUFFIX,google.cn,谷歌
+- DOMAIN-SUFFIX,googleapis.cn,谷歌
+- DOMAIN-SUFFIX,gstatic.cn,谷歌
+- DOMAIN-SUFFIX,openai.com,AI
+- DOMAIN-SUFFIX,chatgpt.com,AI
+- DOMAIN-SUFFIX,oaistatic.com,AI
+- DOMAIN-SUFFIX,oaiusercontent.com,AI
+- DOMAIN-SUFFIX,anthropic.com,AI
+- DOMAIN-SUFFIX,claude.ai,AI
+- DOMAIN-SUFFIX,claude.com,AI
+- DOMAIN-SUFFIX,claudeusercontent.com,AI
+- DOMAIN-SUFFIX,gemini.google.com,AI
+- DOMAIN-SUFFIX,aistudio.google.com,AI
+- DOMAIN-SUFFIX,generativelanguage.googleapis.com,AI
+- DOMAIN-SUFFIX,deepmind.google,AI
+- DOMAIN-SUFFIX,notebooklm.google.com,AI
+- DOMAIN-SUFFIX,ai.google.dev,AI
+- DOMAIN-SUFFIX,x.ai,AI
+- DOMAIN-SUFFIX,grok.com,AI
+- DOMAIN-SUFFIX,copilot.microsoft.com,AI
+- DOMAIN-SUFFIX,edgeservices.bing.com,AI
+- DOMAIN-SUFFIX,perplexity.ai,AI
+- DOMAIN-SUFFIX,pplx.ai,AI
+- DOMAIN-SUFFIX,meta.ai,AI
+- DOMAIN-SUFFIX,huggingface.co,AI
+- DOMAIN-SUFFIX,cursor.com,AI
+- DOMAIN-SUFFIX,youtube.com,YouTube
+- DOMAIN-SUFFIX,youtu.be,YouTube
+- DOMAIN-SUFFIX,youtube-nocookie.com,YouTube
+- DOMAIN-SUFFIX,youtubei.googleapis.com,YouTube
+- DOMAIN-SUFFIX,googlevideo.com,YouTube
+- DOMAIN-SUFFIX,ytimg.com,YouTube
+- DOMAIN-SUFFIX,play.google.com,谷歌
+- DOMAIN-SUFFIX,play.googleapis.com,谷歌
+- DOMAIN-SUFFIX,play-fe.googleapis.com,谷歌
+- DOMAIN-SUFFIX,android.clients.google.com,谷歌
+- DOMAIN-SUFFIX,android.apis.google.com,谷歌
+- DOMAIN-SUFFIX,android.googleapis.com,谷歌
+- DOMAIN-SUFFIX,gvt1.com,谷歌
+- DOMAIN-SUFFIX,gvt2.com,谷歌
+- DOMAIN-SUFFIX,gvt3.com,谷歌
+- DOMAIN-SUFFIX,gvt1-cn.com,谷歌
+- DOMAIN-SUFFIX,gvt2-cn.com,谷歌
+- DOMAIN-SUFFIX,ggpht.com,谷歌
+- DOMAIN-SUFFIX,xn--ngstr-lra8j.com,谷歌
+- DOMAIN-SUFFIX,pack.google.com,谷歌
+- DOMAIN-SUFFIX,dl.google.com,谷歌
+- DOMAIN-SUFFIX,dl-ssl.google.com,谷歌
+- DOMAIN-SUFFIX,googleusercontent.com,谷歌
+- DOMAIN-SUFFIX,gstatic.com,谷歌
+- DOMAIN-SUFFIX,accounts.google.com,谷歌
+- DOMAIN-SUFFIX,payments.google.com,谷歌
+- DOMAIN-SUFFIX,oauth2.googleapis.com,谷歌
+- DOMAIN-SUFFIX,clients1.google.com,谷歌
+- DOMAIN-SUFFIX,clients2.google.com,谷歌
+- DOMAIN-SUFFIX,clients3.google.com,谷歌
+- DOMAIN-SUFFIX,clients4.google.com,谷歌
+- DOMAIN-SUFFIX,clients5.google.com,谷歌
+- DOMAIN-SUFFIX,clients6.google.com,谷歌
+- DOMAIN-SUFFIX,pki.google.com,谷歌
+- DOMAIN-SUFFIX,mtalk.google.com,谷歌
+- DOMAIN-SUFFIX,android-safebrowsing.google.com,谷歌
+- DOMAIN-SUFFIX,safebrowsing.google.com,谷歌
+- DOMAIN-SUFFIX,update.googleapis.com,谷歌
+- DOMAIN-SUFFIX,safebrowsing.googleapis.com,谷歌
+- DOMAIN-SUFFIX,www.googleapis.com,谷歌
+- DOMAIN-SUFFIX,clients.google.com,谷歌
+- DOMAIN-SUFFIX,fcm.googleapis.com,谷歌
+- DOMAIN-SUFFIX,firebaseinstallations.googleapis.com,谷歌
+- DOMAIN-SUFFIX,google.com,谷歌
+- DOMAIN-SUFFIX,googleapis.com,谷歌
+- DOMAIN-SUFFIX,google.dev,谷歌
+- DOMAIN-SUFFIX,android.com,谷歌
+- DOMAIN-SUFFIX,1e100.net,谷歌
+- DOMAIN-SUFFIX,firebaseio.com,谷歌
+- DOMAIN-SUFFIX,crashlytics.com,谷歌
+- DOMAIN-SUFFIX,gvt0.com,谷歌
+- DOMAIN-SUFFIX,netflix.com,Netflix
+- DOMAIN-SUFFIX,nflxvideo.net,Netflix
+- DOMAIN-SUFFIX,nflximg.net,Netflix
+- DOMAIN-SUFFIX,nflxext.com,Netflix
+- DOMAIN-SUFFIX,fast.com,Netflix
+- DOMAIN-SUFFIX,tiktok.com,TikTok
+- DOMAIN-SUFFIX,tiktokcdn.com,TikTok
+- DOMAIN-SUFFIX,tiktokv.com,TikTok
+- DOMAIN-SUFFIX,musical.ly,TikTok
+- DOMAIN-SUFFIX,byteoversea.com,TikTok
+- DOMAIN-SUFFIX,ttlivecdn.com,TikTok
+- DOMAIN-SUFFIX,ttwstatic.com,TikTok
+- DOMAIN-SUFFIX,spotify.com,Spotify
+- DOMAIN-SUFFIX,scdn.co,Spotify
+- DOMAIN-SUFFIX,spotifycdn.com,Spotify
+- DOMAIN-SUFFIX,e-hentai.org,E-Hentai
+- DOMAIN-SUFFIX,exhentai.org,E-Hentai
+- DOMAIN-SUFFIX,ehgt.org,E-Hentai
+- DOMAIN-SUFFIX,hath.network,E-Hentai
+- DOMAIN-SUFFIX,ehwiki.org,E-Hentai
+- DOMAIN-SUFFIX,ehtracker.org,E-Hentai
+- DOMAIN-SUFFIX,hentaiathome.net,E-Hentai
+- DOMAIN-SUFFIX,hentaiverse.org,E-Hentai
+- DOMAIN-SUFFIX,telegram.org,Telegram
+- DOMAIN-SUFFIX,t.me,Telegram
+- DOMAIN-SUFFIX,telegram.me,Telegram
+- DOMAIN-SUFFIX,telesco.pe,Telegram
+- DOMAIN-SUFFIX,cdn-telegram.org,Telegram
+- DOMAIN-SUFFIX,telegram.dog,Telegram
+- DOMAIN-SUFFIX,telegram.space,Telegram
+- DOMAIN-SUFFIX,tg.dev,Telegram
+- DOMAIN-SUFFIX,tx.me,Telegram
+- DOMAIN-SUFFIX,tdesktop.com,Telegram
+- DOMAIN-SUFFIX,graph.org,Telegram
+- DOMAIN-SUFFIX,telegra.ph,Telegram
+- DOMAIN-SUFFIX,legra.ph,Telegram
+- DOMAIN-SUFFIX,facebook.com,Meta
+- DOMAIN-SUFFIX,fbcdn.net,Meta
+- DOMAIN-SUFFIX,fb.com,Meta
+- DOMAIN-SUFFIX,messenger.com,Meta
+- DOMAIN-SUFFIX,meta.com,Meta
+- DOMAIN-SUFFIX,instagram.com,Meta
+- DOMAIN-SUFFIX,cdninstagram.com,Meta
+- DOMAIN-SUFFIX,threads.net,Meta
+- DOMAIN-SUFFIX,threads.com,Meta
+- DOMAIN-SUFFIX,whatsapp.com,Meta
+- DOMAIN-SUFFIX,whatsapp.net,Meta
+- DOMAIN-SUFFIX,wa.me,Meta
+- DOMAIN-SUFFIX,x.com,X
+- DOMAIN-SUFFIX,twitter.com,X
+- DOMAIN-SUFFIX,twimg.com,X
+- DOMAIN-SUFFIX,t.co,X
+- DOMAIN-SUFFIX,discord.com,Discord
+- DOMAIN-SUFFIX,discord.gg,Discord
+- DOMAIN-SUFFIX,discord.media,Discord
+- DOMAIN-SUFFIX,discordapp.com,Discord
+- DOMAIN-SUFFIX,discordapp.net,Discord
+- DOMAIN-SUFFIX,discordcdn.com,Discord
+- DOMAIN-SUFFIX,github.com,GitHub
+- DOMAIN-SUFFIX,githubusercontent.com,GitHub
+- DOMAIN-SUFFIX,githubassets.com,GitHub
+- DOMAIN-SUFFIX,github.io,GitHub
+- DOMAIN-SUFFIX,githubcopilot.com,GitHub
+- DOMAIN-SUFFIX,microsoft.com,Microsoft
+- DOMAIN-SUFFIX,microsoftonline.com,Microsoft
+- DOMAIN-SUFFIX,office.com,Microsoft
+- DOMAIN-SUFFIX,outlook.com,Microsoft
+- DOMAIN-SUFFIX,live.com,Microsoft
+- DOMAIN-SUFFIX,windows.net,Microsoft
+- DOMAIN-SUFFIX,azure.com,Microsoft
+- DOMAIN-SUFFIX,bing.com,Microsoft
+- DOMAIN-SUFFIX,apple.com,Apple
+- DOMAIN-SUFFIX,icloud.com,Apple
+- DOMAIN-SUFFIX,mzstatic.com,Apple
+- DOMAIN-SUFFIX,steampowered.com,Steam
+- DOMAIN-SUFFIX,steamcommunity.com,Steam
+- DOMAIN-SUFFIX,steamstatic.com,Steam
+- DOMAIN-SUFFIX,steamcontent.com,Steam
+- DOMAIN-SUFFIX,valvesoftware.com,Steam
+- DOMAIN-SUFFIX,paypal.com,PayPal
+- DOMAIN-SUFFIX,stripe.com,PayPal
+- DOMAIN-SUFFIX,wise.com,PayPal
+- RULE-SET,google-site,谷歌
+- RULE-SET,ai-site,AI
+- RULE-SET,youtube-site,YouTube
+- RULE-SET,netflix-site,Netflix
+- RULE-SET,tiktok-site,TikTok
+- RULE-SET,spotify-site,Spotify
+- RULE-SET,telegram-site,Telegram
+- RULE-SET,facebook-site,Meta
+- RULE-SET,twitter-site,X
+- RULE-SET,discord-site,Discord
+- RULE-SET,github-site,GitHub
+- RULE-SET,microsoft-site,Microsoft
+- RULE-SET,apple-site,Apple
+- RULE-SET,steam-site,Steam
+- DOMAIN-SUFFIX,cn,国内流量
+- RULE-SET,geolocation-cn,国内流量
+- RULE-SET,cn-site,国内流量
+- RULE-SET,apple-cn,国内流量
+- RULE-SET,microsoft-cn,国内流量
+- RULE-SET,games-cn,国内流量
+- RULE-SET,games-download-cn,国内流量
+- RULE-SET,google-ip,谷歌,no-resolve
+- RULE-SET,netflix-ip,Netflix,no-resolve
+- RULE-SET,telegram-ip,Telegram,no-resolve
+- RULE-SET,facebook-ip,Meta,no-resolve
+- RULE-SET,twitter-ip,X,no-resolve
+- RULE-SET,cn-ip,国内流量,no-resolve
+- PROCESS-NAME,com.openai.chatgpt,AI
+- PROCESS-NAME,com.anthropic.claude,AI
+- PROCESS-NAME,com.google.android.apps.bard,AI
+- PROCESS-NAME,ai.x.grok,AI
+- PROCESS-NAME,com.microsoft.copilot,AI
+- PROCESS-NAME,ai.perplexity.app.android,AI
+- PROCESS-NAME,com.facebook.stella,AI
+- PROCESS-NAME,com.google.android.youtube,YouTube
+- PROCESS-NAME,com.netflix.mediaclient,Netflix
+- PROCESS-NAME,com.zhiliaoapp.musically,TikTok
+- PROCESS-NAME,com.ss.android.ugc.trill,TikTok
+- PROCESS-NAME,com.spotify.music,Spotify
+- PROCESS-NAME,com.disney.disneyplus,主代理
+- PROCESS-NAME,tv.twitch.android.app,主代理
+- PROCESS-NAME,com.amazon.avod.thirdpartyclient,主代理
+- PROCESS-NAME,com.hulu.plus,主代理
+- PROCESS-NAME,com.crunchyroll.crunchyroid,主代理
+- PROCESS-NAME,org.telegram.messenger,Telegram
+- PROCESS-NAME,org.telegram.messenger.web,Telegram
+- PROCESS-NAME,org.telegram.messenger.beta,Telegram
+- PROCESS-NAME,org.thunderdog.challegram,Telegram
+- PROCESS-NAME,tw.nekomimi.nekogram,Telegram
+- PROCESS-NAME,xyz.nextalone.nagram,Telegram
+- PROCESS-NAME,org.telegram.plus,Telegram
+- PROCESS-NAME,it.owlgram.android,Telegram
+- PROCESS-NAME,com.iMe.android,Telegram
+- PROCESS-NAME,org.forkgram.messenger,Telegram
+- PROCESS-NAME,it.octogram.android,Telegram
+- PROCESS-NAME,com.exteragram.messenger,Telegram
+- PROCESS-NAME,com.twitter.android,X
+- PROCESS-NAME,com.discord,Discord
+- PROCESS-NAME,com.instagram.android,Meta
+- PROCESS-NAME,com.instagram.barcelona,Meta
+- PROCESS-NAME,com.facebook.katana,Meta
+- PROCESS-NAME,com.facebook.lite,Meta
+- PROCESS-NAME,com.facebook.orca,Meta
+- PROCESS-NAME,com.whatsapp,Meta
+- PROCESS-NAME,com.whatsapp.w4b,Meta
+- PROCESS-NAME,com.reddit.frontpage,主代理
+- PROCESS-NAME,com.snapchat.android,主代理
+- PROCESS-NAME,com.pinterest,主代理
+- PROCESS-NAME,com.linkedin.android,主代理
+- PROCESS-NAME,org.thoughtcrime.securesms,主代理
+- PROCESS-NAME,jp.naver.line.android,主代理
+- PROCESS-NAME,com.valvesoftware.android.steam.community,Steam
+- PROCESS-NAME,com.github.android,GitHub
+- PROCESS-NAME,com.android.vending,谷歌
+- PROCESS-NAME,com.google.android.gms,谷歌
+- PROCESS-NAME,com.google.android.gms.persistent,谷歌
+- PROCESS-NAME,com.google.android.gms.unstable,谷歌
+- PROCESS-NAME,com.google.android.gsf,谷歌
+- PROCESS-NAME,com.google.android.gm,谷歌
+- PROCESS-NAME,com.google.android.apps.docs,谷歌
+- PROCESS-NAME,com.google.android.apps.maps,谷歌
+- PROCESS-NAME,com.google.android.apps.photos,谷歌
+- PROCESS-NAME,com.google.android.googlequicksearchbox,谷歌
+- PROCESS-NAME,com.tencent.mm,国内流量
+- PROCESS-NAME,com.tencent.mobileqq,国内流量
+- PROCESS-NAME,com.eg.android.AlipayGphone,国内流量
+- PROCESS-NAME,com.taobao.taobao,国内流量
+- PROCESS-NAME,com.jingdong.app.mall,国内流量
+- PROCESS-NAME,com.xunmeng.pinduoduo,国内流量
+- PROCESS-NAME,com.ss.android.ugc.aweme,国内流量
+- PROCESS-NAME,tv.danmaku.bili,国内流量
+- PROCESS-NAME,com.xingin.xhs,国内流量
+- PROCESS-NAME,com.sankuai.meituan,国内流量
+- PROCESS-NAME,me.ele,国内流量
+- PROCESS-NAME,com.autonavi.minimap,国内流量
+- PROCESS-NAME,com.baidu.BaiduMap,国内流量
+- PROCESS-NAME,com.baidu.searchbox,国内流量
+- PROCESS-NAME,com.netease.cloudmusic,国内流量
+- PROCESS-NAME,com.tencent.qqmusic,国内流量
+- PROCESS-NAME,com.qiyi.video,国内流量
+- PROCESS-NAME,com.tencent.qqlive,国内流量
+- PROCESS-NAME,com.youku.phone,国内流量
+- PROCESS-NAME,com.hunantv.imgo.activity,国内流量
+- PROCESS-NAME,com.unionpay,国内流量
+- PROCESS-NAME,com.icbc,国内流量
+- PROCESS-NAME,com.chinamworld.main,国内流量
+- PROCESS-NAME,com.android.bankabc,国内流量
+- PROCESS-NAME,cmb.pb,国内流量
+- PROCESS-NAME,com.yitong.mbank.psbc,国内流量
+- MATCH,兜底
+dns:
+  enable: true
+  ipv6: true
+  enhanced-mode: fake-ip
+  cache-algorithm: arc
+  use-hosts: true
+  use-system-hosts: true
+  respect-rules: false
+  prefer-h3: false
+  fake-ip-range: 198.18.0.1/15
+  fake-ip-range6: 2001:2::1/48
+  fake-ip-filter:
+  - rule-set:cn-site
+  - rule-set:private-site
+  - rule-set:fakeip-filter
+  - +.mtalk.google.com
+  - +.fcm.googleapis.com
+  - '*.lan'
+  - '*.local'
+  - +.home.arpa
+  - +.in-addr.arpa
+  - +.ip6.arpa
+  - +.msftconnecttest.com
+  - +.msftncsi.com
+  - captive.apple.com
+  - +.ntp.org
+  - time.apple.com
+  - time.windows.com
+  - localhost.ptlogin2.qq.com
+  - +.stun.*.*
+  - +.stun.*.*.*
+  - +.srv.nintendo.net
+  - +.stun.playstation.net
+  - +.battlenet.com.cn
+  - +.icbc.com.cn
+  - +.ccb.com
+  - +.abchina.com
+  - +.bankcomm.com
+  - +.boc.cn
+  - +.psbc.com
+  - +.cmbchina.com
+  - +.spdb.com.cn
+  - +.cib.com.cn
+  - +.cebbank.com
+  - +.cmbc.com.cn
+  - +.citicbank.com
+  - +.pingan.com
+  - +.hxb.com.cn
+  - +.cgbchina.com.cn
+  - +.bankofbeijing.com.cn
+  - +.bankofshanghai.com
+  - +.jsbchina.cn
+  - +.nbcb.com.cn
+  - +.hzbank.com.cn
+  - +.njcb.com.cn
+  - +.unionpay.com
+  - +.95516.com
+  - +.alipay.com
+  - +.tenpay.com
+  - +.mybank.cn
+  - +.webank.com
+  default-nameserver:
+  - 223.5.5.5
+  - 119.29.29.29
+  nameserver:
+  - https://1.1.1.1/dns-query#主代理
+  - https://8.8.8.8/dns-query#主代理
+  proxy-server-nameserver:
+  - 223.5.5.5
+  - 119.29.29.29
+  direct-nameserver:
+  - 223.5.5.5
+  - 119.29.29.29
+  direct-nameserver-follow-policy: true
+  nameserver-policy:
+    rule-set:cn-site:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.cn:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.icbc.com.cn:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.ccb.com:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.abchina.com:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.bankcomm.com:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.boc.cn:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.psbc.com:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.cmbchina.com:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.spdb.com.cn:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.cib.com.cn:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.cebbank.com:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.cmbc.com.cn:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.citicbank.com:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.pingan.com:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.hxb.com.cn:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.cgbchina.com.cn:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.bankofbeijing.com.cn:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.bankofshanghai.com:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.jsbchina.cn:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.nbcb.com.cn:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.hzbank.com.cn:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.njcb.com.cn:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.unionpay.com:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.95516.com:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.alipay.com:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.tenpay.com:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.mybank.cn:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.webank.com:
+    - https://dns.alidns.com/dns-query#DIRECT
+    - https://doh.pub/dns-query#DIRECT
+    +.mtalk.google.com:
+    - https://8.8.8.8/dns-query#谷歌
+    - https://1.1.1.1/dns-query#谷歌
+    +.fcm.googleapis.com:
+    - https://8.8.8.8/dns-query#谷歌
+    - https://1.1.1.1/dns-query#谷歌
+    rule-set:private-site:
+    - system
