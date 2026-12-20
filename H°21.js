@@ -659,7 +659,7 @@ function autoPool(name, members) {
     // 用数组而非 "200-399" 区间字符串：全版本 mihomo 都认整数数组，
     // 区间字符串要较新版本才支持。chatgpt.com 常回 403/503，google.com 和
     // paypal.com 回 302，只认 200 会让整池判死（empty-fallback 之后直接 REJECT）
-    "expected-status": [200, 201, 204, 206, 301, 302, 307, 308, 403, 503],
+    "expected-status": "200-503",
     "empty-fallback": "REJECT", "exclude-type": "DIRECT" };
   return g;
 }
