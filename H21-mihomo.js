@@ -497,21 +497,21 @@ const HK = "🇭🇰 香港", TW = "🇹🇼 台湾", JP = "🇯🇵 日本", SG
 const DOMAIN_MAP = new Map(SERVICE_DOMAINS);
 // 服务注册表：[组名, 图标, 测速, 默认地区偏好, 域名规则集, IP规则集]
 const SERVICES = [
-  ["谷歌", ICONS.google, "https://www.google.com/", [US, HK, JP, TW, SG], "google-site", "google-ip"],
+  ["谷歌", ICONS.google, "https://www.google.com/", [HK, JP, TW, SG, US], "google-site", "google-ip"],
   ["AI", ICONS.ai, "https://chatgpt.com/", [US, JP, SG, TW, KR], "ai-site", null],
-  ["YouTube", ICONS.youtube, "https://www.youtube.com/", [US, HK, TW, JP, SG], "youtube-site", null],
-  ["Netflix", ICONS.netflix, "https://www.netflix.com/", [US, TW, HK, JP, SG], "netflix-site", "netflix-ip"],
-  ["TikTok", ICONS.tiktok, "https://www.tiktok.com/", [US, JP, KR, TW, SG], "tiktok-site", null],
-  ["Spotify", ICONS.spotify, "https://open.spotify.com/", [SE, HK, TW, JP, SG, US], "spotify-site", null],
-  ["E-Hentai", ICONS.ehentai, "https://e-hentai.org/", [NL, JP, TW, HK, SG], null, null],
-  ["Telegram", ICONS.telegram, "https://api.telegram.org/", [AE, HK, SG, JP, TW], "telegram-site", "telegram-ip"],
-  ["Meta", ICONS.meta, "https://www.facebook.com/", [US, HK, TW, JP, SG], "facebook-site", "facebook-ip"],
-  ["X", ICONS.x, "https://x.com/", [US, HK, JP, TW, SG], "twitter-site", "twitter-ip"],
-  ["Discord", ICONS.discord, "https://discord.com/", [US, HK, JP, SG, TW], "discord-site", null],
-  ["GitHub", ICONS.github, "https://api.github.com/", [US, HK, JP, SG, TW], "github-site", null],
-  ["Microsoft", ICONS.microsoft, "https://www.microsoft.com/", [US, HK, TW, JP, SG], "microsoft-site", null],
-  ["Apple", ICONS.apple, "https://www.apple.com/", [US, HK, TW, JP, SG], "apple-site", null],
-  ["Steam", ICONS.steam, "https://store.steampowered.com/", [US, HK, TW, JP, SG], "steam-site", null],
+  ["YouTube", ICONS.youtube, "https://www.youtube.com/", [HK, TW, JP, SG, US], "youtube-site", null],
+  ["Netflix", ICONS.netflix, "https://www.netflix.com/", [TW, HK, JP, SG, US], "netflix-site", "netflix-ip"],
+  ["TikTok", ICONS.tiktok, "https://www.tiktok.com/", [JP, KR, TW, SG, US], "tiktok-site", null],
+  ["Spotify", ICONS.spotify, "https://open.spotify.com/", [HK, TW, JP, SG, US], "spotify-site", null],
+  ["E-Hentai", ICONS.ehentai, "https://e-hentai.org/", [JP, TW, HK, SG], null, null],
+  ["Telegram", ICONS.telegram, "https://api.telegram.org/", [HK, SG, JP, TW], "telegram-site", "telegram-ip"],
+  ["Meta", ICONS.meta, "https://www.facebook.com/", [HK, TW, JP, SG, US], "facebook-site", "facebook-ip"],
+  ["X", ICONS.x, "https://x.com/", [HK, JP, TW, SG, US], "twitter-site", "twitter-ip"],
+  ["Discord", ICONS.discord, "https://discord.com/", [HK, JP, SG, TW], "discord-site", null],
+  ["GitHub", ICONS.github, "https://api.github.com/", [HK, JP, SG, TW, US], "github-site", null],
+  ["Microsoft", ICONS.microsoft, "https://www.microsoft.com/", [HK, TW, JP, SG], "microsoft-site", null],
+  ["Apple", ICONS.apple, "https://www.apple.com/", [HK, TW, JP, SG, US], "apple-site", null],
+  ["Steam", ICONS.steam, "https://store.steampowered.com/", [HK, TW, JP, SG], "steam-site", null],
   ["PayPal", ICONS.paypal, "https://www.paypal.com/", [US, HK, SG, JP], null, null]
 ];
 const RULE_BASE = "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo";
