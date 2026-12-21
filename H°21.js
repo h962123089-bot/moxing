@@ -486,8 +486,8 @@ const PROCESS_RULES = [
 // 进程规则后置：域名/IP 已命中的连接不触发进程查询（strict 延迟查询），
 // 只有未知域名/裸 IP 才查进程归组，这是与旧版最大的速度差之一。
 const CORE = "concord"; // concord | mihomo
-const ICON_BASE = "https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@a7584181715308a6e86bce219c3147b988509b30/icons";
-const icon = n => `${ICON_BASE}/${n}.svg?v=10`;
+const ICON_BASE = "https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@feaa24b16ea0024fddd241380f0353f031b76745/icons";
+const icon = n => `${ICON_BASE}/${n}.svg?v=11`;
 const ICONS = { proxy: icon("proxy"), static: icon("static"), cn: icon("cn"),
   ai: icon("ai"), chatgpt: icon("chatgpt"), claude: icon("claude"),
   copilot: icon("copilot"), grok: icon("grok"), perplexity: icon("perplexity"), gemini: icon("gemini"),
