@@ -2,7 +2,7 @@
 // 原创实现。分组：主代理/静态/国内流量 + 谷歌/AI/YouTube/Netflix/TikTok/Spotify/
 // E-Hentai/Telegram/Meta/X/Discord/GitHub/Microsoft/Apple/Steam/PayPal/兜底，
 // 低倍率/高倍率/家宽有节点才显示。各服务组默认适合地区（订阅里有才用），
-// 地区组第一项自动池（url-test），也可手动钉节点；
+// 地区组第一项自动池（Concord smart 智能选优），也可手动钉节点；
 // 手动选择永远最外层，不被自动选优覆盖。国内流量默认直连，可切国内节点（免流）。
 // 垃圾节点屏蔽、247 地区识别、银行真 IP 直连、TG 裸 IP 前置、谷歌统一出口。
 // 用法：在支持 JS 覆写的客户端填入本脚本链接，刷新订阅即可。
@@ -650,17 +650,27 @@ function multiplierOf(name) {
 const isResidentialName = n => /家宽|住宅|家庭宽带|原生\s*IP|residential|(?<![A-Za-z])ISP(?![A-Za-z])/i.test(n);
 
 // ---------- 组工厂 ----------
-// 自动池统一 url-test（全池同一最快节点，TG 上传等多连接不拆出口）；
+// 所有自动池（地区/全局/低倍率/高倍率/家宽）用 Concord 原生 smart 组：
+// 按测速延迟 + 真实连接成败打分选节点，同一网站一小时内记住出口，
+// 不频繁换节点；服务组与静态组保持 select 手动外壳，其自动选项即这些 smart 池。
+// smart 是 Concord 专有类型，本脚本只适用于新版 FlClash，勿用于 mihomo 客户端。
 // 手动 select 永远在最外层，用户选择不被自动覆盖。
-function autoPool(name, members) {
-  const g = { name, type: "url-test", proxies: members,
-    hidden: true, url: TEST_URL, interval: 600, tolerance: 50, lazy: true,
+function autoPool(name, members, smart) {
+  const g = { name, type: smart ? "smart" : "url-test", proxies: members,
+    hidden: true, url: TEST_URL, interval: smart ? 300 : 600, tolerance: 50, lazy: true,
     timeout: 5000, "max-failed-times": 3,
-    // 用数组而非 "200-399" 区间字符串：全版本 mihomo 都认整数数组，
-    // 区间字符串要较新版本才支持。chatgpt.com 常回 403/503，google.com 和
-    // paypal.com 回 302，只认 200 会让整池判死（empty-fallback 之后直接 REJECT）
+    // chatgpt.com 常回 403/503，google.com 和 paypal.com 回 302，
+    // 只认 200 会让整池判死（empty-fallback 之后直接 REJECT）
     "expected-status": "200-503",
     "empty-fallback": "REJECT", "exclude-type": "DIRECT" };
+  if (smart) {
+    // policy-priority：延迟除以系数，>1 更优先，首个匹配生效。
+    // 家里电信宽带：电信优化节点加权、移联节点降权；
+    // 全局池再给日本/新加坡加权（看视频延迟与解锁更稳）。
+    g["policy-priority"] = name === "自动选择"
+      ? "电信:1.3;移联:0.8;日本|新加坡:1.2"
+      : "电信:1.3;移联:0.8";
+  }
   return g;
 }
 const selectGroup = (name, members, ic, test, hidden) => {
@@ -743,20 +753,20 @@ function main(params) {
     return udpOk.length ? udpOk : base;
   };
   const groups = [...extraGroups];
-  // 地区组：select 外壳（可手动钉节点），第一项自动池（url-test）
+  // 地区组：select 外壳（可手动钉节点），第一项自动池（smart）
   for (const r of regionNames) {
     const all = byRegion.get(r), autoName = `${r}·自动`;
-    groups.push(autoPool(autoName, poolMembers(all)));
+    groups.push(autoPool(autoName, poolMembers(all), true));
     groups.push(selectGroup(r, [autoName, ...all], icon("proxy"), TEST_URL, true));
   }
   const lowNodes = names.filter(n => meta.get(n).mult < 1 || (/低倍/.test(n) && meta.get(n).mult <= 1));
   const premiumNodes = names.filter(n => meta.get(n).mult > 1 || (/高倍/.test(n) && meta.get(n).mult >= 1));
   const residentialNodes = names.filter(n => meta.get(n).residential);
-  if (lowNodes.length) groups.push(autoPool("低倍率自动", poolMembers(lowNodes)));
-  if (premiumNodes.length) groups.push(autoPool("高倍率自动", premiumNodes));
-  if (residentialNodes.length) groups.push(autoPool("家宽自动", poolMembers(residentialNodes)));
+  if (lowNodes.length) groups.push(autoPool("低倍率自动", poolMembers(lowNodes), true));
+  if (premiumNodes.length) groups.push(autoPool("高倍率自动", premiumNodes, true));
+  if (residentialNodes.length) groups.push(autoPool("家宽自动", poolMembers(residentialNodes), true));
   const autoAll = names.filter(n => ![CN_REGION, HK, TW].includes(meta.get(n).region));
-  groups.push(autoPool("自动选择", poolMembers(autoAll.length ? autoAll : names)));
+  groups.push(autoPool("自动选择", poolMembers(autoAll.length ? autoAll : names), true));
   const poolOptions = ["自动选择",
     ...(residentialNodes.length ? ["家宽节点"] : []),
     ...(lowNodes.length ? ["低倍率节点"] : []),
