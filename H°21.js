@@ -344,14 +344,18 @@ const JUNK_SERVERS = ["example.com", "example.org", "your-server", "your_server"
   "127.0.0.1", "0.0.0.0", "::1", "localhost"];
 
 const SERVICE_DOMAINS = [
-  ["AI", [
-    "openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com",
-    "anthropic.com", "claude.ai", "claude.com", "claudeusercontent.com",
+  // AI 按厂商分子组：各家地区支持与风控不同，可分别钉地区/节点；
+  // 未单列的 AI 域名与 ai-site 规则集仍归「AI」总组兜底
+  ["ChatGPT", ["openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com"]],
+  ["Claude", ["anthropic.com", "claude.ai", "claude.com", "claudeusercontent.com"]],
+  ["Gemini", [
     "gemini.google.com", "aistudio.google.com", "generativelanguage.googleapis.com",
-    "deepmind.google", "notebooklm.google.com", "ai.google.dev",
-    "x.ai", "grok.com", "copilot.microsoft.com", "edgeservices.bing.com",
-    "perplexity.ai", "pplx.ai", "meta.ai", "huggingface.co", "cursor.com"
+    "deepmind.google", "notebooklm.google.com", "ai.google.dev"
   ]],
+  ["Grok", ["x.ai", "grok.com"]],
+  ["Copilot", ["copilot.microsoft.com", "edgeservices.bing.com"]],
+  ["Perplexity", ["perplexity.ai", "pplx.ai"]],
+  ["AI", ["meta.ai", "huggingface.co", "cursor.com"]],
   ["YouTube", [
     "youtube.com", "youtu.be", "youtube-nocookie.com",
     "youtubei.googleapis.com", "googlevideo.com", "ytimg.com"
@@ -424,9 +428,9 @@ const GOOGLE = { name: "谷歌", domains: [
 
 const PROCESS_RULES = [
   // AI 子组
-  ["com.openai.chatgpt", "AI"], ["com.anthropic.claude", "AI"],
-  ["com.google.android.apps.bard", "AI"], ["ai.x.grok", "AI"],
-  ["com.microsoft.copilot", "AI"], ["ai.perplexity.app.android", "AI"],
+  ["com.openai.chatgpt", "ChatGPT"], ["com.anthropic.claude", "Claude"],
+  ["com.google.android.apps.bard", "Gemini"], ["ai.x.grok", "Grok"],
+  ["com.microsoft.copilot", "Copilot"], ["ai.perplexity.app.android", "Perplexity"],
   ["com.facebook.stella", "AI"],
   // 流媒体服务组（无总组，无专属组的跟主代理）
   ["com.google.android.youtube", "YouTube"], ["com.netflix.mediaclient", "Netflix"],
@@ -485,7 +489,9 @@ const CORE = "concord"; // concord | mihomo
 const ICON_BASE = "https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@47f0f0a015d16d4f626a0aed6d3e2f267cca6c82/icons";
 const icon = n => `${ICON_BASE}/${n}.svg?v=7`;
 const ICONS = { proxy: icon("proxy"), static: icon("static"), cn: icon("cn"),
-  ai: icon("ai"), final: icon("final"), google: icon("google"),
+  ai: icon("ai"), chatgpt: icon("chatgpt"), claude: icon("claude"),
+  copilot: icon("copilot"), grok: icon("grok"), perplexity: icon("perplexity"),
+  final: icon("final"), google: icon("google"),
   youtube: icon("youtube"), netflix: icon("netflix"), tiktok: icon("tiktok"),
   spotify: icon("spotify"), ehentai: icon("ehentai"), telegram: icon("telegram"),
   meta: icon("meta"), x: icon("x"), discord: icon("discord"), github: icon("github"),
@@ -498,6 +504,12 @@ const DOMAIN_MAP = new Map(SERVICE_DOMAINS);
 // 服务注册表：[组名, 图标, 测速, 默认地区偏好, 域名规则集, IP规则集]
 const SERVICES = [
   ["谷歌", ICONS.google, "https://www.google.com/", [JP, SG, KR, US], "google-site", "google-ip"],
+  ["ChatGPT", ICONS.chatgpt, "https://chatgpt.com/", [US, JP, SG, KR], null, null],
+  ["Claude", ICONS.claude, "https://claude.ai/", [US, JP, SG, KR], null, null],
+  ["Gemini", ICONS.ai, "https://gemini.google.com/", [US, JP, SG, KR], null, null],
+  ["Grok", ICONS.grok, "https://grok.com/", [US, JP, SG, KR], null, null],
+  ["Copilot", ICONS.copilot, "https://copilot.microsoft.com/", [US, JP, SG, KR], null, null],
+  ["Perplexity", ICONS.perplexity, "https://www.perplexity.ai/", [US, JP, SG, KR], null, null],
   ["AI", ICONS.ai, "https://chatgpt.com/", [US, JP, SG, KR], "ai-site", null],
   ["YouTube", ICONS.youtube, "https://www.youtube.com/", [JP, SG, KR, US], "youtube-site", null],
   ["Netflix", ICONS.netflix, "https://www.netflix.com/", [JP, SG, KR, US], "netflix-site", "netflix-ip"],
@@ -830,7 +842,8 @@ function main(params) {
   // 「国内流量」组，服务分流规则形同虚设。
   // 相对次序保持：AI → YouTube → 谷歌 → 其余服务（Gemini/YouTube 子域不被
   // google.com 这类宽泛规则抢走）。
-  const explicitOrder = ["AI", "YouTube", "谷歌", ...SERVICES.map(s => s[0]).filter(n => !["AI","YouTube","谷歌"].includes(n))];
+  const AI_GROUPS = ["ChatGPT", "Claude", "Gemini", "Grok", "Copilot", "Perplexity", "AI"];
+  const explicitOrder = [...AI_GROUPS, "YouTube", "谷歌", ...SERVICES.map(s => s[0]).filter(n => ![...AI_GROUPS,"YouTube","谷歌"].includes(n))];
   for (const name of explicitOrder) {
     const domains = name === "谷歌" ? GOOGLE.domains : (DOMAIN_MAP.get(name) || []);
     for (const d of domains) rules.push(`DOMAIN-SUFFIX,${d},${name}`);
