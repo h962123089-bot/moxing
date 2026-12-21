@@ -486,11 +486,11 @@ const PROCESS_RULES = [
 // 进程规则后置：域名/IP 已命中的连接不触发进程查询（strict 延迟查询），
 // 只有未知域名/裸 IP 才查进程归组，这是与旧版最大的速度差之一。
 const CORE = "concord"; // concord | mihomo
-const ICON_BASE = "https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@47f0f0a015d16d4f626a0aed6d3e2f267cca6c82/icons";
-const icon = n => `${ICON_BASE}/${n}.svg?v=7`;
+const ICON_BASE = "https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@b7824e4cd86b5cbbb564ba95790164e5eaeb6bbf/icons";
+const icon = n => `${ICON_BASE}/${n}.svg?v=8`;
 const ICONS = { proxy: icon("proxy"), static: icon("static"), cn: icon("cn"),
   ai: icon("ai"), chatgpt: icon("chatgpt"), claude: icon("claude"),
-  copilot: icon("copilot"), grok: icon("grok"), perplexity: icon("perplexity"),
+  copilot: icon("copilot"), grok: icon("grok"), perplexity: icon("perplexity"), gemini: icon("gemini"),
   final: icon("final"), google: icon("google"),
   youtube: icon("youtube"), netflix: icon("netflix"), tiktok: icon("tiktok"),
   spotify: icon("spotify"), ehentai: icon("ehentai"), telegram: icon("telegram"),
@@ -506,7 +506,7 @@ const SERVICES = [
   ["谷歌", ICONS.google, "https://www.google.com/", [JP, SG, KR, US], "google-site", "google-ip"],
   ["ChatGPT", ICONS.chatgpt, "https://chatgpt.com/", [US, JP, SG, KR], null, null],
   ["Claude", ICONS.claude, "https://claude.ai/", [US, JP, SG, KR], null, null],
-  ["Gemini", ICONS.ai, "https://gemini.google.com/", [US, JP, SG, KR], null, null],
+  ["Gemini", ICONS.gemini, "https://gemini.google.com/", [US, JP, SG, KR], null, null],
   ["Grok", ICONS.grok, "https://grok.com/", [US, JP, SG, KR], null, null],
   ["Copilot", ICONS.copilot, "https://copilot.microsoft.com/", [US, JP, SG, KR], null, null],
   ["Perplexity", ICONS.perplexity, "https://www.perplexity.ai/", [US, JP, SG, KR], null, null],
