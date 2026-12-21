@@ -858,7 +858,6 @@ function main(params) {
     "games-cn": ruleSet("geosite/category-games@cn.mrs", "domain"),
     "games-download-cn": ruleSet("geosite/category-game-platforms-download@cn.mrs", "domain"),
     "cn-ip": ruleSet("geoip/cn.mrs", "ipcidr"),
-    "fakeip-filter": ruleSet("geosite/fakeip-filter.mrs", "domain")
   };
   const SITE_PATHS = { "ai-site":"geosite/category-ai-!cn.mrs", "youtube-site":"geosite/youtube.mrs",
     "netflix-site":"geosite/netflix.mrs", "tiktok-site":"geosite/tiktok.mrs",
@@ -902,7 +901,7 @@ function main(params) {
       "cache-algorithm": "arc", "use-hosts": true, "use-system-hosts": true,
       "respect-rules": false, "prefer-h3": false,
       "fake-ip-range": "198.18.0.1/15", "fake-ip-range6": "2001:2::1/48",
-      "fake-ip-filter": ["rule-set:cn-site", "rule-set:private-site", "rule-set:fakeip-filter",
+      "fake-ip-filter": ["rule-set:cn-site", "rule-set:private-site",
         "+.mtalk.google.com", "+.fcm.googleapis.com", "*.lan", "*.local", "+.home.arpa",
         "+.in-addr.arpa", "+.ip6.arpa", "+.msftconnecttest.com", "+.msftncsi.com",
         "captive.apple.com", "+.ntp.org", "time.apple.com", "time.windows.com",
