@@ -566,10 +566,11 @@ function normalizeNode(raw) {
 const REQUIRED = {
   ss: ["cipher","password"], ssr: ["cipher","password","protocol","obfs"],
   vmess: ["uuid"], vless: ["uuid"], trojan: ["password"],
-  hysteria: [], hysteria2: ["password"], tuic: ["uuid","password"],
+  hysteria: [], hysteria2: ["password"], tuic: [],
   anytls: ["password"], snell: ["psk"], mieru: ["password"],
   wireguard: ["private-key"], ssh: ["username"]
 };
+const hasVal = v => v !== undefined && v !== null && String(v).trim() !== "";
 function isUsableNode(n) {
   if (!n.name || !n.type || ["direct","reject","dns","pass","compatible"].includes(n.type)) return false;
   if (!n.server || JUNK_SERVERS.includes(n.server.toLowerCase())) return false;
@@ -580,10 +581,15 @@ function isUsableNode(n) {
   // 必须单独校验，否则「auth-str 缺失」的坏节点会被整体放行
   if (n.type === "hysteria") {
     const auth = n["auth-str"] ?? n.auth_str ?? n.password;
-    if (auth === undefined || auth === null || String(auth).trim() === "") return false;
+    if (!hasVal(auth)) return false;
+  } else if (n.type === "tuic") {
+    // 兼容 TUIC v4（token）与 v5（uuid + password）
+    const isV5 = hasVal(n.uuid) && hasVal(n.password);
+    const isV4 = hasVal(n.token);
+    if (!isV5 && !isV4) return false;
   } else {
     const req = REQUIRED[n.type];
-    if (req && req.some(f => n[f] === undefined || n[f] === null || String(n[f]).trim() === "")) return false;
+    if (req && req.some(f => !hasVal(n[f]))) return false;
   }
   if (n.type === "wireguard" && !n["public-key"] && !Array.isArray(n.peers)) return false;
   // REALITY 不支持 ws 传输，这类节点内核直接报错且连不上，过滤掉
@@ -832,11 +838,18 @@ function main(params) {
     "DST-PORT,123,DIRECT",
     ...FINANCE_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},国内流量`),
     // IP 检测走主代理（仪表盘出口显示跟主代理一致）
-    ...["ip-api.com","ipapi.co","ipinfo.io","ifconfig.me","ifconfig.co","ip.sb","api.ipify.org","ipify.org","myip.ipip.net","ipip.net","ipwho.is","ip-api.io","reallyfreegeoip.org","freegeoip.app","ipgeolocation.io","ipregistry.co","ipdata.co","ip2location.io","ipapi.com","ipstack.com","ipcheck.ing","ipcheck.org","ipleak.net","browserleaks.com","cloudflare.com","checkip.amazonaws.com","icanhazip.com","ident.me","wtfismyip.com","ip.3322.net","cip.cc","ip.cn","ipaddress.com","whatismyipaddress.com","ipchicken.com","ip-location.net","db-ip.com","maxmind.com","proxycheck.io","scamalytics.com","ipqualityscore.com"].map(d=>`DOMAIN-SUFFIX,${d},主代理`),
+    ...["ip-api.com","ipapi.co","ipinfo.io","ifconfig.me","ifconfig.co","ip.sb","api.ipify.org","ipify.org","myip.ipip.net","ipip.net","ipwho.is","ip-api.io","reallyfreegeoip.org","freegeoip.app","ipgeolocation.io","ipregistry.co","ipdata.co","ip2location.io","ipapi.com","ipstack.com","ipcheck.ing","ipcheck.org","ipleak.net","browserleaks.com","checkip.amazonaws.com","icanhazip.com","ident.me","wtfismyip.com","ip.3322.net","cip.cc","ip.cn","ipaddress.com","whatismyipaddress.com","ipchicken.com","ip-location.net","db-ip.com","maxmind.com","proxycheck.io","scamalytics.com","ipqualityscore.com"].map(d=>`DOMAIN-SUFFIX,${d},主代理`),
     "RULE-SET,ads,REJECT",
     "DOMAIN-SUFFIX,google.cn,谷歌",
     "DOMAIN-SUFFIX,googleapis.cn,谷歌",
-    "DOMAIN-SUFFIX,gstatic.cn,谷歌"
+    "DOMAIN-SUFFIX,gstatic.cn,谷歌",
+    // apple-cn / microsoft-cn / games-cn / games-download-cn 必须排在
+    // 对应的 apple-site / microsoft-site / steam-site 及宽泛显式域名之前，
+    // 否则国区 CDN 与 Steam 游戏下载会被整片截到代理组。
+    "RULE-SET,apple-cn,国内流量",
+    "RULE-SET,microsoft-cn,国内流量",
+    "RULE-SET,games-cn,国内流量",
+    "RULE-SET,games-download-cn,国内流量"
   ];
   // ★ 顺序关键：显式域名 + 各服务 site 规则集必须在 geolocation-cn / cn-site 之前。
   // cn-site(geosite/cn.mrs) 收着 google.cn、apple.com.cn、microsoft.com(CN) 等
@@ -856,11 +869,7 @@ function main(params) {
   rules.push(
     "DOMAIN-SUFFIX,cn,国内流量",
     "RULE-SET,geolocation-cn,国内流量",
-    "RULE-SET,cn-site,国内流量",
-    "RULE-SET,apple-cn,国内流量",
-    "RULE-SET,microsoft-cn,国内流量",
-    "RULE-SET,games-cn,国内流量",
-    "RULE-SET,games-download-cn,国内流量"
+    "RULE-SET,cn-site,国内流量"
   );
   for (const [, , , , , ipSet] of SERVICES) {
     if (ipSet) rules.push(`RULE-SET,${ipSet},${SERVICES.find(s => s[5] === ipSet)[0]},no-resolve`);
