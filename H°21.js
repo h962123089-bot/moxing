@@ -355,7 +355,8 @@ const SERVICE_DOMAINS = [
   ["Grok", ["x.ai", "grok.com"]],
   ["Copilot", ["copilot.microsoft.com", "edgeservices.bing.com"]],
   ["Perplexity", ["perplexity.ai", "pplx.ai"]],
-  ["AI", ["meta.ai", "huggingface.co", "cursor.com"]],
+  ["Muse", ["muse.ai", "meta.ai"]],
+  ["AI", ["huggingface.co", "cursor.com"]],
   ["YouTube", [
     "youtube.com", "youtu.be", "youtube-nocookie.com",
     "youtubei.googleapis.com", "googlevideo.com", "ytimg.com"
@@ -431,7 +432,7 @@ const PROCESS_RULES = [
   ["com.openai.chatgpt", "ChatGPT"], ["com.anthropic.claude", "Claude"],
   ["com.google.android.apps.bard", "Gemini"], ["ai.x.grok", "Grok"],
   ["com.microsoft.copilot", "Copilot"], ["ai.perplexity.app.android", "Perplexity"],
-  ["com.facebook.stella", "AI"],
+  ["com.facebook.stella", "Muse"],
   // 流媒体服务组（无总组，无专属组的跟主代理）
   ["com.google.android.youtube", "YouTube"], ["com.netflix.mediaclient", "Netflix"],
   ["com.zhiliaoapp.musically", "TikTok"], ["com.ss.android.ugc.trill", "TikTok"],
@@ -486,11 +487,11 @@ const PROCESS_RULES = [
 // 进程规则后置：域名/IP 已命中的连接不触发进程查询（strict 延迟查询），
 // 只有未知域名/裸 IP 才查进程归组，这是与旧版最大的速度差之一。
 const CORE = "concord"; // concord | mihomo
-const ICON_BASE = "https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@feaa24b16ea0024fddd241380f0353f031b76745/icons";
-const icon = n => `${ICON_BASE}/${n}.svg?v=11`;
+const ICON_BASE = "https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@2969018c399e9ec04d9cd3ff1344a110f5648fca/icons";
+const icon = n => `${ICON_BASE}/${n}.svg?v=12`;
 const ICONS = { proxy: icon("proxy"), static: icon("static"), cn: icon("cn"),
   ai: icon("ai"), chatgpt: icon("chatgpt"), claude: icon("claude"),
-  copilot: icon("copilot"), grok: icon("grok"), perplexity: icon("perplexity"), gemini: icon("gemini"),
+  copilot: icon("copilot"), grok: icon("grok"), perplexity: icon("perplexity"), gemini: icon("gemini"), muse: icon("muse"),
   final: icon("final"), google: icon("google"),
   youtube: icon("youtube"), netflix: icon("netflix"), tiktok: icon("tiktok"),
   spotify: icon("spotify"), ehentai: icon("ehentai"), telegram: icon("telegram"),
@@ -510,6 +511,7 @@ const SERVICES = [
   ["Grok", ICONS.grok, "https://grok.com/", [US, JP, SG, KR], null, null],
   ["Copilot", ICONS.copilot, "https://copilot.microsoft.com/", [US, JP, SG, KR], null, null],
   ["Perplexity", ICONS.perplexity, "https://www.perplexity.ai/", [US, JP, SG, KR], null, null],
+  ["Muse", ICONS.muse, "https://muse.ai/", [US, JP, SG, KR], null, null],
   ["AI", ICONS.ai, "https://chatgpt.com/", [US, JP, SG, KR], "ai-site", null],
   ["YouTube", ICONS.youtube, "https://www.youtube.com/", [JP, SG, KR, US], "youtube-site", null],
   ["Netflix", ICONS.netflix, "https://www.netflix.com/", [JP, SG, KR, US], "netflix-site", "netflix-ip"],
@@ -842,7 +844,7 @@ function main(params) {
   // 「国内流量」组，服务分流规则形同虚设。
   // 相对次序保持：AI → YouTube → 谷歌 → 其余服务（Gemini/YouTube 子域不被
   // google.com 这类宽泛规则抢走）。
-  const AI_GROUPS = ["ChatGPT", "Claude", "Gemini", "Grok", "Copilot", "Perplexity", "AI"];
+  const AI_GROUPS = ["ChatGPT", "Claude", "Gemini", "Grok", "Copilot", "Perplexity", "Muse", "AI"];
   const explicitOrder = [...AI_GROUPS, "YouTube", "谷歌", ...SERVICES.map(s => s[0]).filter(n => ![...AI_GROUPS,"YouTube","谷歌"].includes(n))];
   for (const name of explicitOrder) {
     const domains = name === "谷歌" ? GOOGLE.domains : (DOMAIN_MAP.get(name) || []);
