@@ -650,9 +650,9 @@ function multiplierOf(name) {
 const isResidentialName = n => /家宽|住宅|家庭宽带|原生\s*IP|residential|(?<![A-Za-z])ISP(?![A-Za-z])/i.test(n);
 
 // ---------- 组工厂 ----------
-// 地区自动池与全局「自动选择」用 Concord 原生 smart 组：按测速延迟 +
-// 真实连接成败打分选节点，同一网站一小时内记住出口，不频繁换节点；
-// 低倍率/高倍率/家宽池保持 url-test（节点少、要控成本）。
+// 所有自动池（地区/全局/低倍率/高倍率/家宽）用 Concord 原生 smart 组：
+// 按测速延迟 + 真实连接成败打分选节点，同一网站一小时内记住出口，
+// 不频繁换节点；服务组与静态组保持 select 手动外壳，其自动选项即这些 smart 池。
 // smart 是 Concord 专有类型，本脚本只适用于新版 FlClash，勿用于 mihomo 客户端。
 // 手动 select 永远在最外层，用户选择不被自动覆盖。
 function autoPool(name, members, smart) {
@@ -762,9 +762,9 @@ function main(params) {
   const lowNodes = names.filter(n => meta.get(n).mult < 1 || (/低倍/.test(n) && meta.get(n).mult <= 1));
   const premiumNodes = names.filter(n => meta.get(n).mult > 1 || (/高倍/.test(n) && meta.get(n).mult >= 1));
   const residentialNodes = names.filter(n => meta.get(n).residential);
-  if (lowNodes.length) groups.push(autoPool("低倍率自动", poolMembers(lowNodes)));
-  if (premiumNodes.length) groups.push(autoPool("高倍率自动", premiumNodes));
-  if (residentialNodes.length) groups.push(autoPool("家宽自动", poolMembers(residentialNodes)));
+  if (lowNodes.length) groups.push(autoPool("低倍率自动", poolMembers(lowNodes), true));
+  if (premiumNodes.length) groups.push(autoPool("高倍率自动", premiumNodes, true));
+  if (residentialNodes.length) groups.push(autoPool("家宽自动", poolMembers(residentialNodes), true));
   const autoAll = names.filter(n => ![CN_REGION, HK, TW].includes(meta.get(n).region));
   groups.push(autoPool("自动选择", poolMembers(autoAll.length ? autoAll : names), true));
   const poolOptions = ["自动选择",
