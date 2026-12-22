@@ -17,15 +17,6 @@
 // 综合建议：mihomo v1.19 或更新的内核。若加载后报解析错误，优先怀疑上面带
 // ★ 的两条 rule-set: 语法。
 
-const FINANCE_DOMAINS = [
-  "icbc.com.cn", "ccb.com", "abchina.com", "bankcomm.com", "boc.cn",
-  "psbc.com", "cmbchina.com", "spdb.com.cn", "cib.com.cn", "cebbank.com",
-  "cmbc.com.cn", "citicbank.com", "pingan.com", "hxb.com.cn", "cgbchina.com.cn",
-  "bankofbeijing.com.cn", "bankofshanghai.com", "jsbchina.cn", "nbcb.com.cn",
-  "hzbank.com.cn", "njcb.com.cn", "unionpay.com", "95516.com",
-  "alipay.com", "tenpay.com", "mybank.cn", "webank.com"
-];
-
 const REGIONS = [
   ["🇭🇰 香港", "Hong Kong", "HongKong", "HKG", "HK"],
   ["🇹🇼 台湾", "台灣", "Taiwan", "Taipei", "台北", "臺北", "TPE", "Kaohsiung", "高雄", "KHH", "Taichung", "台中", "臺中", "Tainan", "台南", "臺南", "TW"],
@@ -343,90 +334,6 @@ const JUNK_PATTERNS = [
 const JUNK_SERVERS = ["example.com", "example.org", "your-server", "your_server",
   "127.0.0.1", "0.0.0.0", "::1", "localhost"];
 
-const SERVICE_DOMAINS = [
-  // AI 按厂商分子组：各家地区支持与风控不同，可分别钉地区/节点；
-  // 未单列的 AI 域名与 ai-site 规则集仍归「AI」总组兜底
-  ["ChatGPT", ["openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com"]],
-  ["Claude", ["anthropic.com", "claude.ai", "claude.com", "claudeusercontent.com"]],
-  ["Gemini", [
-    "gemini.google.com", "aistudio.google.com", "generativelanguage.googleapis.com",
-    "deepmind.google", "notebooklm.google.com", "ai.google.dev"
-  ]],
-  ["Grok", ["x.ai", "grok.com"]],
-  ["Copilot", ["copilot.microsoft.com", "edgeservices.bing.com"]],
-  ["Perplexity", ["perplexity.ai", "pplx.ai"]],
-  ["Muse", ["muse.ai", "meta.ai"]],
-  ["AI", ["huggingface.co", "cursor.com"]],
-  ["YouTube", [
-    "youtube.com", "youtu.be", "youtube-nocookie.com",
-    "youtubei.googleapis.com", "googlevideo.com", "ytimg.com"
-  ]],
-  // 谷歌显式规则插在 AI/YouTube 之后（见规则生成处），不抢 Gemini/YouTube 子域
-  ["Telegram", [
-    "telegram.org", "t.me", "telegram.me", "telesco.pe", "cdn-telegram.org",
-    "telegram.dog", "telegram.space", "tg.dev", "tx.me", "tdesktop.com",
-    "graph.org", "telegra.ph", "legra.ph"
-  ]],
-  ["Netflix", ["netflix.com", "nflxvideo.net", "nflximg.net", "nflxext.com", "fast.com"]],
-  ["TikTok", [
-    "tiktok.com", "tiktokcdn.com", "tiktokv.com", "musical.ly",
-    "byteoversea.com", "ttlivecdn.com", "ttwstatic.com"
-  ]],
-  ["Spotify", ["spotify.com", "scdn.co", "spotifycdn.com"]],
-  ["E-Hentai", [
-    "e-hentai.org", "exhentai.org", "ehgt.org", "hath.network",
-    "ehwiki.org", "ehtracker.org", "hentaiathome.net", "hentaiverse.org"
-  ]],
-  ["Meta", [
-    "facebook.com", "fbcdn.net", "fb.com", "messenger.com", "meta.com",
-    "instagram.com", "cdninstagram.com", "threads.net", "threads.com",
-    "whatsapp.com", "whatsapp.net", "wa.me"
-  ]],
-  ["X", ["x.com", "twitter.com", "twimg.com", "t.co"]],
-  ["Discord", [
-    "discord.com", "discord.gg", "discord.media",
-    "discordapp.com", "discordapp.net", "discordcdn.com"
-  ]],
-  ["GitHub", [
-    "github.com", "githubusercontent.com", "githubassets.com",
-    "github.io", "githubcopilot.com"
-  ]],
-  ["Microsoft", [
-    "microsoft.com", "microsoftonline.com", "office.com", "outlook.com",
-    "live.com", "windows.net", "azure.com", "bing.com"
-  ]],
-  ["Apple", ["apple.com", "icloud.com", "mzstatic.com"]],
-  ["Steam", [
-    "steampowered.com", "steamcommunity.com", "steamstatic.com",
-    "steamcontent.com", "valvesoftware.com"
-  ]],
-  ["PayPal", ["paypal.com", "stripe.com", "wise.com"]]
-];
-
-const GOOGLE = { name: "谷歌", domains: [
-  "play.google.com", "play.googleapis.com", "play-fe.googleapis.com",
-  "android.clients.google.com", "android.apis.google.com", "android.googleapis.com",
-  "gvt1.com", "gvt2.com", "gvt3.com", "gvt1-cn.com", "gvt2-cn.com", "ggpht.com",
-  "xn--ngstr-lra8j.com", "pack.google.com",
-  "dl.google.com", "dl-ssl.google.com",
-  "googleusercontent.com", "gstatic.com",
-  "accounts.google.com", "payments.google.com", "oauth2.googleapis.com",
-  "clients1.google.com", "clients2.google.com", "clients3.google.com",
-  "clients4.google.com", "clients5.google.com", "clients6.google.com",
-  "pki.google.com", "mtalk.google.com",
-  "android-safebrowsing.google.com", "safebrowsing.google.com",
-  "update.googleapis.com", "safebrowsing.googleapis.com", "www.googleapis.com",
-  "clients.google.com", "fcm.googleapis.com", "firebaseinstallations.googleapis.com",
-  // 全局模式正常、规则模式转圈的根因：谷歌相关流量分散在原 Play 组（日本）、
-  // 开发组 google.com（跟主代理台湾）、广告集 REJECT、cn-ip 直连等多个出口，
-  // 出口不一致下载会话失效。Google 全家桶统一归「谷歌」组同一出口；
-  // Gemini/YouTube 等具体子域规则排在前面，不受影响。
-  "google.com", "googleapis.com", "google.dev", "android.com", "1e100.net",
-  // 纯广告/统计域名（doubleclick/googlesyndication/google-analytics 等）故意不收：
-  // 收进「谷歌」组会排在广告规则集之前、广告拦不住；Play 下载不依赖它们
-  "firebaseio.com", "crashlytics.com", "gvt0.com"
-]};
-
 const PROCESS_RULES = [
   // AI 子组
   ["com.openai.chatgpt", "ChatGPT"], ["com.anthropic.claude", "Claude"],
@@ -501,7 +408,6 @@ const ICONS = { proxy: icon("proxy"), static: icon("static"), cn: icon("cn"),
 const TEST_URL = "https://www.apple.com/library/test/success.html";
 const HK = "🇭🇰 香港", TW = "🇹🇼 台湾", JP = "🇯🇵 日本", SG = "🇸🇬 新加坡",
       US = "🇺🇸 美国", KR = "🇰🇷 韩国", GB = "🇬🇧 英国", DE = "🇩🇪 德国", SE = "🇸🇪 瑞典", NL = "🇳🇱 荷兰", AE = "🇦🇪 阿联酋";
-const DOMAIN_MAP = new Map(SERVICE_DOMAINS);
 // 服务注册表：[组名, 图标, 测速, 默认地区偏好, 域名规则集, IP规则集]
 const SERVICES = [
   ["谷歌", ICONS.google, "https://www.google.com/", [JP, SG, KR, US], "google-site", "google-ip"],
@@ -535,6 +441,23 @@ const ruleSet = (path, behavior) => ({
   path: `./ruleset/${path.replace(/\//g, "-")}`,
   interval: 86400, "etag-support": true, proxy: "DIRECT"
 });
+
+// 自有规则库：各服务显式域名抽到仓库 rules/ 下单独维护（改域名不用改脚本），
+// 公共库 29 个规则集保留兜底。格式 behavior:domain + format:text，+.域名 一行一条，
+// mihomo 与 Concord 通用。说明见仓库 rules/README.md。
+const OWN_BASE = "https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@main/rules";
+const OWN_SETS = { "ChatGPT": "chatgpt", "Claude": "claude", "Gemini": "gemini",
+  "Grok": "grok", "Copilot": "copilot", "Perplexity": "perplexity", "Muse": "muse",
+  "AI": "ai", "YouTube": "youtube", "谷歌": "google", "Telegram": "telegram",
+  "Netflix": "netflix", "TikTok": "tiktok", "Spotify": "spotify", "E-Hentai": "e-hentai",
+  "Meta": "meta", "X": "x", "Discord": "discord", "GitHub": "github",
+  "Microsoft": "microsoft", "Apple": "apple", "Steam": "steam", "PayPal": "paypal" };
+const ownSet = slug => ({
+  type: "http", behavior: "domain", format: "text",
+  url: `${OWN_BASE}/${slug}.list`, path: `./ruleset/own-${slug}.list`,
+  interval: 86400, "etag-support": true, proxy: "DIRECT"
+});
+
 
 // ---------- 节点管线 ----------
 const BOOL_FIELDS = new Set(["udp","tls","skip-cert-verify","tfo","mptcp","udp-over-tcp","fast-open","reuse","insecure","disable-sni","reduce-rtt"]);
@@ -884,13 +807,10 @@ function main(params) {
     "DOMAIN-SUFFIX,msftconnecttest.com,DIRECT",
     "DOMAIN-SUFFIX,msftncsi.com,DIRECT",
     "DST-PORT,123,DIRECT",
-    ...FINANCE_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},国内流量`),
+    "RULE-SET,own-finance,国内流量",
     // IP 检测走主代理（仪表盘出口显示跟主代理一致）
-    ...["ip-api.com","ipapi.co","ipinfo.io","ifconfig.me","ifconfig.co","ip.sb","api.ipify.org","ipify.org","myip.ipip.net","ipip.net","ipwho.is","ip-api.io","reallyfreegeoip.org","freegeoip.app","ipgeolocation.io","ipregistry.co","ipdata.co","ip2location.io","ipapi.com","ipstack.com","ipcheck.ing","ipcheck.org","ipleak.net","browserleaks.com","checkip.amazonaws.com","icanhazip.com","ident.me","wtfismyip.com","ip.3322.net","cip.cc","ip.cn","ipaddress.com","whatismyipaddress.com","ipchicken.com","ip-location.net","db-ip.com","maxmind.com","proxycheck.io","scamalytics.com","ipqualityscore.com"].map(d=>`DOMAIN-SUFFIX,${d},主代理`),
+    "RULE-SET,own-ip-check,主代理",
     "RULE-SET,ads,REJECT",
-    "DOMAIN-SUFFIX,google.cn,谷歌",
-    "DOMAIN-SUFFIX,googleapis.cn,谷歌",
-    "DOMAIN-SUFFIX,gstatic.cn,谷歌",
     // apple-cn / microsoft-cn / games-cn / games-download-cn 必须排在
     // 对应的 apple-site / microsoft-site / steam-site 及宽泛显式域名之前，
     // 否则国区 CDN 与 Steam 游戏下载会被整片截到代理组。
@@ -907,10 +827,8 @@ function main(params) {
   // google.com 这类宽泛规则抢走）。
   const AI_GROUPS = ["ChatGPT", "Claude", "Gemini", "Grok", "Copilot", "Perplexity", "Muse", "AI"];
   const explicitOrder = [...AI_GROUPS, "YouTube", "谷歌", ...SERVICES.map(s => s[0]).filter(n => ![...AI_GROUPS,"YouTube","谷歌"].includes(n))];
-  for (const name of explicitOrder) {
-    const domains = name === "谷歌" ? GOOGLE.domains : (DOMAIN_MAP.get(name) || []);
-    for (const d of domains) rules.push(`DOMAIN-SUFFIX,${d},${name}`);
-  }
+  for (const name of explicitOrder)
+    rules.push(`RULE-SET,own-${OWN_SETS[name]},${name}`);
   // site 规则集同显式域名次序：google-site 含 youtube 域名，必须排在 youtube-site 之后
   for (const name of explicitOrder) {
     const svc = SERVICES.find(x => x[0] === name);
@@ -952,6 +870,9 @@ function main(params) {
     "steam-site":"geosite/steam.mrs", "google-site":"geosite/google.mrs" };
   const IP_PATHS = { "telegram-ip":"geoip/telegram.mrs", "facebook-ip":"geoip/facebook.mrs",
     "twitter-ip":"geoip/twitter.mrs", "netflix-ip":"geoip/netflix.mrs", "google-ip":"geoip/google.mrs" };
+  for (const slug of Object.values(OWN_SETS)) providers[`own-${slug}`] = ownSet(slug);
+  providers["own-finance"] = ownSet("finance");
+  providers["own-ip-check"] = ownSet("ip-check");
   for (const [k, p] of Object.entries(SITE_PATHS)) providers[k] = ruleSet(p, "domain");
   for (const [k, p] of Object.entries(IP_PATHS)) providers[k] = ruleSet(p, "ipcidr");
 
@@ -991,7 +912,7 @@ function main(params) {
         "captive.apple.com", "+.ntp.org", "time.apple.com", "time.windows.com",
         "localhost.ptlogin2.qq.com", "+.stun.*.*", "+.stun.*.*.*",
         "+.srv.nintendo.net", "+.stun.playstation.net", "+.battlenet.com.cn",
-        ...FINANCE_DOMAINS.map(d => "+." + d)],
+        "rule-set:own-finance"],
       "default-nameserver": ["223.5.5.5", "119.29.29.29"],
       // 海外解析走 DoH 经主代理（TCP，可靠；明文 UDP 经代理常被节点拒/超时）
       nameserver: ["https://1.1.1.1/dns-query#主代理", "https://8.8.8.8/dns-query#主代理"],
@@ -1003,8 +924,7 @@ function main(params) {
       "nameserver-policy": {
         "rule-set:cn-site": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
         "+.cn": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
-        ...Object.fromEntries(FINANCE_DOMAINS.map(d =>
-          ["+." + d, ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"]])),
+        "rule-set:own-finance": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
         "+.mtalk.google.com": ["https://8.8.8.8/dns-query#谷歌", "https://1.1.1.1/dns-query#谷歌"],
         "+.fcm.googleapis.com": ["https://8.8.8.8/dns-query#谷歌", "https://1.1.1.1/dns-query#谷歌"],
         "rule-set:private-site": ["system"]
