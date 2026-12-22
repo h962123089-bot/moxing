@@ -825,9 +825,9 @@ function main(params) {
   if (premiumNodes.length) groups.push(selectGroup("高倍率节点", ["高倍率自动", ...premiumNodes], ICONS.premium, TEST_URL));
   if (residentialNodes.length) groups.push(selectGroup("家宽节点", ["家宽自动", ...residentialNodes], ICONS.home, TEST_URL));
   groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
-  groups.push(selectGroup("GLOBAL",
-    ["主代理", "静态", "国内流量", ...SERVICES.map(s => s[0]), "兜底", ...regionNames],
-    ICONS.proxy, TEST_URL, true));
+  // GLOBAL 只放主代理：客户端仪表盘测出口 IP 走 GLOBAL，
+  // 若 GLOBAL 里留着静态等选项，历史选中残留会让出口显示与主代理不符。
+  groups.push(selectGroup("GLOBAL", ["主代理"], ICONS.proxy, TEST_URL, true));
 
   // ---------- 规则编译 ----------
   const rules = [
