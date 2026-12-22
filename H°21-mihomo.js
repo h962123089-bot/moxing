@@ -423,7 +423,7 @@ const SERVICES = [
   ["Netflix", ICONS.netflix, "https://www.netflix.com/", [JP, SG, KR, US], "netflix-site", "netflix-ip"],
   ["TikTok", ICONS.tiktok, "https://www.tiktok.com/", [JP, KR, SG, US], "tiktok-site", null],
   ["Spotify", ICONS.spotify, "https://open.spotify.com/", [JP, SG, KR, US], "spotify-site", null],
-  ["E-Hentai", ICONS.ehentai, "https://e-hentai.org/", [JP, SG, KR], null, null],
+  ["E-Hentai", ICONS.ehentai, "https://e-hentai.org/", [JP, SG, KR, US], null, null],
   ["Telegram", ICONS.telegram, "https://api.telegram.org/", [SG, JP, KR], "telegram-site", "telegram-ip"],
   ["Meta", ICONS.meta, "https://www.facebook.com/", [JP, SG, KR, US], "facebook-site", "facebook-ip"],
   ["X", ICONS.x, "https://x.com/", [JP, SG, KR, US], "twitter-site", "twitter-ip"],
@@ -823,6 +823,9 @@ function main(params) {
     // HentaiPark 聚合多站点，域名五花八门易被 ads/cn 规则截胡，
     // 进程规则前置整应用走 E-Hentai 组（默认日本容灾）
     "PROCESS-NAME,com.hentaipark.hentai_park,E-Hentai",
+    // 进程规则在安卓 TUN 下不一定命中，源站+CDN 域名规则作主力兜底，
+    // 排在 ads/cn 之前防截胡（清单见 rules/hentaipark.list）
+    "RULE-SET,own-hentaipark,E-Hentai",
     "RULE-SET,own-finance,国内流量",
     // IP 检测走主代理（仪表盘出口显示跟主代理一致）
     "RULE-SET,own-ip-check,主代理",
@@ -889,6 +892,7 @@ function main(params) {
   for (const slug of Object.values(OWN_SETS)) providers[`own-${slug}`] = ownSet(slug);
   providers["own-finance"] = ownSet("finance");
   providers["own-ip-check"] = ownSet("ip-check");
+  providers["own-hentaipark"] = ownSet("hentaipark");
   for (const [k, p] of Object.entries(SITE_PATHS)) providers[k] = ruleSet(p, "domain");
   for (const [k, p] of Object.entries(IP_PATHS)) providers[k] = ruleSet(p, "ipcidr");
 
