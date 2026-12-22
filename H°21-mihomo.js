@@ -635,9 +635,11 @@ function autoPool(name, members, smart) {
 const AI_GROUP_SET = new Set(["ChatGPT","Claude","Gemini","Grok","Copilot","Perplexity","Muse","AI"]);
 function regionFallback(name, pref, regionNames, test) {
   const ordered = [...pref.filter(r => regionNames.includes(r)),
-    ...regionNames.filter(r => !pref.includes(r) && r !== CN_REGION && r !== OTHER_REGION)];
+    ...regionNames.filter(r => !pref.includes(r) && r !== CN_REGION && r !== OTHER_REGION && r !== "🇲🇴 澳门")];
   if (ordered.length < 2) return null;
-  return { name: `${name}·地区容灾`, type: "fallback", proxies: ordered,
+  // 容灾直接测地区自动池，不经地区 select 外壳：地区组里手动钉的节点死了，
+  // 不会让整个地区被误判不通而跳走；容灾出口也始终是该地区自动选优结果
+  return { name: `${name}·地区容灾`, type: "fallback", proxies: ordered.map(r => `${r}·自动`),
     hidden: true, url: test, interval: 300, lazy: true, // lazy：组被使用时才测活，16 个容灾组不常驻刷测活流量
     timeout: 5000, "max-failed-times": 3, "expected-status": "200-503" };
 }
@@ -746,18 +748,24 @@ function main(params) {
   const lowNodes = names.filter(n => meta.get(n).mult < 1 || (/低倍/.test(n) && meta.get(n).mult <= 1));
   const premiumNodes = names.filter(n => meta.get(n).mult > 1 || (/高倍/.test(n) && meta.get(n).mult >= 1));
   const residentialNodes = names.filter(n => meta.get(n).residential);
-  if (lowNodes.length) groups.push(autoPool("低倍率自动", poolMembers(lowNodes), true));
-  if (premiumNodes.length) { const pu = premiumNodes.filter(n => meta.get(n).udp > 0); groups.push(autoPool("高倍率自动", pu.length ? pu : premiumNodes, true)); }
-  if (residentialNodes.length) groups.push(autoPool("家宽自动", poolMembers(residentialNodes), true));
-  const autoAll = names.filter(n => ![CN_REGION, HK, TW, OTHER_REGION].includes(meta.get(n).region)); // 未知地区可能是国内入口，不进全局自动池
+  // 低/高倍率/家宽自动池排除国内节点：否则选了家宽节点出口可能跳回国内
+  // （手动列表里仍保留国内家宽节点，想用可手动钉）
+  const nonCn = list => { const f = list.filter(n => meta.get(n).region !== CN_REGION); return f.length ? f : list; };
+  if (lowNodes.length) groups.push(autoPool("低倍率自动", poolMembers(nonCn(lowNodes)), true));
+  if (premiumNodes.length) { const pu = nonCn(premiumNodes).filter(n => meta.get(n).udp > 0); groups.push(autoPool("高倍率自动", pu.length ? pu : nonCn(premiumNodes), true)); }
+  if (residentialNodes.length) groups.push(autoPool("家宽自动", poolMembers(nonCn(residentialNodes)), true));
+  const autoAll = names.filter(n => ![CN_REGION, HK, TW, "🇲🇴 澳门", OTHER_REGION].includes(meta.get(n).region)); // 未知地区可能是国内入口，港澳台部分服务按国内处理，都不进全局自动池
   groups.push(autoPool("自动选择", poolMembers(autoAll.length ? autoAll : names), true));
   const poolOptions = ["自动选择",
     ...(residentialNodes.length ? ["家宽节点"] : []),
     ...(lowNodes.length ? ["低倍率节点"] : []),
     ...(premiumNodes.length ? ["高倍率节点"] : []), "静态"];
   const mainPref = [JP, SG, KR, US].find(r => regionNames.includes(r));
-  const mainMembers = mainPref ? [mainPref, ...regionNames.filter(r => r !== mainPref), ...poolOptions] : [...regionNames, ...poolOptions];
-  const appMembers = ["主代理", ...regionNames, ...poolOptions];
+  // 主代理/服务组成员不放中国大陆与未知地区：残留选中会让出口莫名回国/跳未知，
+  // 国内节点走「国内流量」、未知节点走「静态」手动选即可
+  const foreignRegions = regionNames.filter(r => r !== CN_REGION && r !== OTHER_REGION);
+  const mainMembers = mainPref ? [mainPref, ...foreignRegions.filter(r => r !== mainPref), ...poolOptions] : [...foreignRegions, ...poolOptions];
+  const appMembers = ["主代理", ...foreignRegions, ...poolOptions];
   const mainFallback = regionFallback("主代理", [JP, SG, KR, US], regionNames, TEST_URL);
   if (mainFallback) groups.push(mainFallback);
   groups.push(selectGroup("主代理",
@@ -772,7 +780,12 @@ function main(params) {
     const def = pref.find(r => regionNames.includes(r));
     const fb = AI_GROUP_SET.has(name) ? null : regionFallback(name, pref, regionNames, test);
     if (fb) groups.push(fb);
-    const members = def ? [def, "主代理", ...regionNames.filter(r => r !== def), ...poolOptions] : appMembers;
+    // AI 组不放自动选择/家宽/低高倍率/静态：AI 出口地区敏感，
+    // 残留选中这些跨地区池会让 AI 出口漂移，与「AI 不容灾」初衷矛盾
+    const members = def
+      ? [def, "主代理", ...foreignRegions.filter(r => r !== def),
+         ...(AI_GROUP_SET.has(name) ? [] : poolOptions)]
+      : appMembers;
     groups.push(selectGroup(name, fb ? [fb.name, ...members] : members, ic, test));
   }
   if (lowNodes.length) groups.push(selectGroup("低倍率节点", ["低倍率自动", ...lowNodes], ICONS.low, TEST_URL));

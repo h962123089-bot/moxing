@@ -44,7 +44,7 @@
 | steam.list | Steam | Steam |
 | paypal.list | PayPal / Stripe / Wise | PayPal |
 | finance.list | 国内银行 / 支付宝 / 微信支付 | 国内流量（同时用于 DNS 真 IP 解析） |
-| ip-check.list | IP 检测站 | 主代理（仪表盘出口跟主代理一致） |
+| ip-check.list | IP 检测站（64 条） | 主代理（仪表盘出口跟主代理一致） |
 
 ## 怎么改
 
