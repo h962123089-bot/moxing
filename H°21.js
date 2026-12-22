@@ -693,6 +693,18 @@ function autoPool(name, members, smart) {
   }
   return g;
 }
+
+// 地区容灾组（fallback）：按偏好顺序测活，当前地区不通自动切下一地区，
+// 恢复后自动切回。AI 组不加（出口地区敏感，不自动漂移）。
+const AI_GROUP_SET = new Set(["ChatGPT","Claude","Gemini","Grok","Copilot","Perplexity","Muse","AI"]);
+function regionFallback(name, pref, regionNames, test) {
+  const ordered = [...pref.filter(r => regionNames.includes(r)),
+    ...regionNames.filter(r => !pref.includes(r) && r !== CN_REGION && r !== OTHER_REGION)];
+  if (ordered.length < 2) return null;
+  return { name: `${name}·地区容灾`, type: "fallback", proxies: ordered,
+    hidden: true, url: test, interval: 300, lazy: false,
+    timeout: 5000, "max-failed-times": 3, "expected-status": "200-503" };
+}
 const selectGroup = (name, members, ic, test, hidden) => {
   const g = { name, type: "select", proxies: [...new Set(members)], icon: ic };
   if (test) g.url = test;
@@ -794,7 +806,10 @@ function main(params) {
   const mainPref = [JP, SG, KR, US].find(r => regionNames.includes(r));
   const mainMembers = mainPref ? [mainPref, ...regionNames.filter(r => r !== mainPref), ...poolOptions] : [...regionNames, ...poolOptions];
   const appMembers = ["主代理", ...regionNames, ...poolOptions];
-  groups.push(selectGroup("主代理", mainMembers, ICONS.proxy, TEST_URL));
+  const mainFallback = regionFallback("主代理", [JP, SG, KR, US], regionNames, TEST_URL);
+  if (mainFallback) groups.push(mainFallback);
+  groups.push(selectGroup("主代理",
+    mainFallback ? [mainFallback.name, ...mainMembers] : mainMembers, ICONS.proxy, TEST_URL));
   const staticOrder = [...names].sort((a, b) =>
     rank(meta.get(a).region) - rank(meta.get(b).region) || a.localeCompare(b, "zh"));
   groups.push(selectGroup("静态", staticOrder, ICONS.static, TEST_URL));
@@ -803,8 +818,10 @@ function main(params) {
     ["DIRECT", ...(cnNodes.length ? [CN_REGION, ...cnNodes] : [])], ICONS.cn, "https://www.baidu.com/"));
   for (const [name, ic, test, pref] of SERVICES) {
     const def = pref.find(r => regionNames.includes(r));
-    groups.push(selectGroup(name,
-      def ? [def, "主代理", ...regionNames.filter(r => r !== def), ...poolOptions] : appMembers, ic, test));
+    const fb = AI_GROUP_SET.has(name) ? null : regionFallback(name, pref, regionNames, test);
+    if (fb) groups.push(fb);
+    const members = def ? [def, "主代理", ...regionNames.filter(r => r !== def), ...poolOptions] : appMembers;
+    groups.push(selectGroup(name, fb ? [fb.name, ...members] : members, ic, test));
   }
   if (lowNodes.length) groups.push(selectGroup("低倍率节点", ["低倍率自动", ...lowNodes], ICONS.low, TEST_URL));
   if (premiumNodes.length) groups.push(selectGroup("高倍率节点", ["高倍率自动", ...premiumNodes], ICONS.premium, TEST_URL));
