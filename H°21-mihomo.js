@@ -820,6 +820,9 @@ function main(params) {
     "DOMAIN-SUFFIX,msftconnecttest.com,DIRECT",
     "DOMAIN-SUFFIX,msftncsi.com,DIRECT",
     "DST-PORT,123,DIRECT",
+    // HentaiPark 聚合多站点，域名五花八门易被 ads/cn 规则截胡，
+    // 进程规则前置整应用走 E-Hentai 组（默认日本容灾）
+    "PROCESS-NAME,com.hentaipark.hentai_park,E-Hentai",
     "RULE-SET,own-finance,国内流量",
     // IP 检测走主代理（仪表盘出口显示跟主代理一致）
     "RULE-SET,own-ip-check,主代理",
