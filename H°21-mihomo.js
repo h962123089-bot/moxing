@@ -556,6 +556,8 @@ function normalizeNode(raw) {
   walk(node);
   for (const f of ["username","password","uuid","psk","auth-str","private-key","public-key","pre-shared-key","token"])
     if (node[f] !== undefined && node[f] !== null && typeof node[f] !== "string") node[f] = String(node[f]);
+  if (node.auth_str !== undefined && node["auth-str"] === undefined) node["auth-str"] = node.auth_str;
+  delete node.auth_str;
   node.name = String(node.name || "").replace(/[\u200b-\u200f\ufeff\u00ad]/g, "").replace(/\s+/g, " ").trim();
   node.type = String(node.type || "").trim().toLowerCase();
   node.server = String(node.server || "").trim();
@@ -572,7 +574,10 @@ const REQUIRED = {
 };
 const hasVal = v => v !== undefined && v !== null && String(v).trim() !== "";
 function isUsableNode(n) {
-  if (!n.name || !n.type || ["direct","reject","dns","pass","compatible"].includes(n.type)) return false;
+  if (!n.name || !n.type) return false;
+  // 未知协议类型直接过滤：内核不认识的类型可能让整份配置被拒（Concord 严格校验）
+  if (!["ss","ssr","vmess","vless","trojan","hysteria","hysteria2","tuic","anytls",
+        "snell","mieru","wireguard","ssh","socks5","http"].includes(n.type)) return false;
   if (!n.server || JUNK_SERVERS.includes(n.server.toLowerCase())) return false;
   if (!Number.isInteger(n.port) || n.port < 1 || n.port > 65535) return false;
   if (!/[0-9A-Za-z\u4e00-\u9fff]/.test(n.name)) return false;
@@ -594,6 +599,7 @@ function isUsableNode(n) {
   if (n.type === "wireguard" && !n["public-key"] && !Array.isArray(n.peers)) return false;
   // REALITY 不支持 ws 传输，这类节点内核直接报错且连不上，过滤掉
   if (n["reality-opts"] && String(n.network || "").toLowerCase() === "ws") return false;
+  if (n["reality-opts"] && !hasVal(n["reality-opts"]["public-key"])) return false;
   return true;
 }
 function udpScore(n) {
@@ -628,6 +634,15 @@ for (const b of BUCKETS.values()) b.sort((a, c) => c[2] - a[2]);
 const regionCache = new Map();
 function regionOf(name) {
   if (regionCache.has(name)) return regionCache.get(name);
+  // 入口/前置/中转地不是出口地，落地/出口地才是：先剥掉入口段再识别，
+  // 否则「广东入口-日本」「香港前置-美国落地」会被误归入口地区进错自动池
+  const landing = name.match(/(?:落地|出口)\s*[-:：|/ ]*\s*([^\s|/]+)/);
+  const stripped = landing ? landing[1]
+    : name.replace(/[^\s|/\-]*?(?:入口|前置|中转)[^\s|/\-]*/g, " ");
+  if (stripped !== name && stripped.trim()) {
+    const r = regionOf(stripped.trim());
+    if (r !== OTHER_REGION) { regionCache.set(name, r); return r; }
+  }
   const lower = name.toLowerCase();
   let flagHit = null;
   for (const m of name.matchAll(/[\u{1F1E6}-\u{1F1FF}]{2}/gu)) {
@@ -700,7 +715,7 @@ function regionFallback(name, pref, regionNames, test) {
     ...regionNames.filter(r => !pref.includes(r) && r !== CN_REGION && r !== OTHER_REGION)];
   if (ordered.length < 2) return null;
   return { name: `${name}·地区容灾`, type: "fallback", proxies: ordered,
-    hidden: true, url: test, interval: 300, lazy: false,
+    hidden: true, url: test, interval: 300, lazy: true, // lazy：组被使用时才测活，16 个容灾组不常驻刷测活流量
     timeout: 5000, "max-failed-times": 3, "expected-status": "200-503" };
 }
 const selectGroup = (name, members, ic, test, hidden) => {
@@ -726,7 +741,8 @@ function main(params) {
     if (seenExact.has(exact)) continue;
     seenExact.add(exact);
     const origName = node.name;
-    let name = RESERVED.has(origName) ? `${origName} 节点` : origName;
+    // 节点名与脚本生成的隐藏组（XX·自动 / XX·地区容灾）重名会让内核报重名错误
+    let name = (RESERVED.has(origName) || /·(自动|地区容灾)$/.test(origName)) ? `${origName} 节点` : origName;
     if (usedNames.has(name)) { let i = 2; while (usedNames.has(`${name} #${i}`)) i++; name = `${name} #${i}`; }
     usedNames.add(name); node.name = name;
     if (!rename.has(origName)) rename.set(origName, name);
@@ -744,20 +760,35 @@ function main(params) {
   for (const n of nodes) scriptGroups.add(meta.get(n.name).region), scriptGroups.add(`${meta.get(n.name).region}·自动`);
   const origGroups = new Map();
   for (const g of (Array.isArray(params["proxy-groups"]) ? params["proxy-groups"] : []))
-    if (g && typeof g.name === "string" && Array.isArray(g.proxies)) origGroups.set(g.name.trim(), g.proxies);
+    if (g && typeof g.name === "string" && Array.isArray(g.proxies)) origGroups.set(g.name.trim(), g);
   const extraGroups = [], extraNames = new Set();
   for (const n of nodes) {
     const d = typeof n["dialer-proxy"] === "string" ? n["dialer-proxy"].trim() : n["dialer-proxy"];
     if (!d) { delete n["dialer-proxy"]; continue; }
     const t = rename.get(d);
     if (t && t !== n.name) { n["dialer-proxy"] = t; continue; }
-    if (scriptGroups.has(d)) { n["dialer-proxy"] = d; continue; }
-    if (origGroups.has(d) && !RESERVED.has(d)) {
+    // dialer-proxy 指向脚本组（主代理/服务组/地区组等）会成环或让出口与所选不符，
+    // 只保留指向「国内流量」的免流前置；其余删掉走直连节点本身
+    if (d === "国内流量") { n["dialer-proxy"] = d; continue; }
+    if (scriptGroups.has(d)) { delete n["dialer-proxy"]; continue; }
+    if (origGroups.has(d) && !RESERVED.has(d) && !/·(自动|地区容灾)$/.test(d) && !usedNames.has(d)) {
       if (!extraNames.has(d)) {
-        const members = [...new Set(origGroups.get(d).map(m =>
-          rename.get(String(m).trim()) || (scriptGroups.has(String(m).trim()) ? String(m).trim() : null)
-        ).filter(m => m && m !== n.name))];
-        if (members.length) { extraGroups.push({ name: d, type: "select", proxies: members, hidden: true }); extraNames.add(d); }
+        const og = origGroups.get(d);
+        const members = [...new Set(og.proxies.map(m => {
+          const t = String(m).trim();
+          return rename.get(t) || (t === "DIRECT" || t === "国内流量" ? t : null);
+        }).filter(m => m && m !== n.name))];
+        if (members.length) {
+          // 保留原前置组类型：url-test/fallback 不能降级成 select 钉死第一个成员
+          const eg = { name: d, proxies: members, hidden: true };
+          if (["url-test","fallback","load-balance"].includes(og.type)) {
+            eg.type = og.type; eg.url = og.url || TEST_URL;
+            eg.interval = Number(og.interval) > 0 ? Number(og.interval) : 300;
+            eg.lazy = true; eg.timeout = 5000; eg["expected-status"] = "200-503";
+            if (og.type === "url-test") eg.tolerance = Number(og.tolerance) >= 0 ? Number(og.tolerance) : 50;
+          } else eg.type = "select";
+          extraGroups.push(eg); extraNames.add(d);
+        }
       }
       if (extraNames.has(d)) { n["dialer-proxy"] = d; continue; }
     }
@@ -793,9 +824,9 @@ function main(params) {
   const premiumNodes = names.filter(n => meta.get(n).mult > 1 || (/高倍/.test(n) && meta.get(n).mult >= 1));
   const residentialNodes = names.filter(n => meta.get(n).residential);
   if (lowNodes.length) groups.push(autoPool("低倍率自动", poolMembers(lowNodes), true));
-  if (premiumNodes.length) groups.push(autoPool("高倍率自动", premiumNodes, true));
+  if (premiumNodes.length) { const pu = premiumNodes.filter(n => meta.get(n).udp > 0); groups.push(autoPool("高倍率自动", pu.length ? pu : premiumNodes, true)); }
   if (residentialNodes.length) groups.push(autoPool("家宽自动", poolMembers(residentialNodes), true));
-  const autoAll = names.filter(n => ![CN_REGION, HK, TW].includes(meta.get(n).region));
+  const autoAll = names.filter(n => ![CN_REGION, HK, TW, OTHER_REGION].includes(meta.get(n).region)); // 未知地区可能是国内入口，不进全局自动池
   groups.push(autoPool("自动选择", poolMembers(autoAll.length ? autoAll : names), true));
   const poolOptions = ["自动选择",
     ...(residentialNodes.length ? ["家宽节点"] : []),
@@ -878,8 +909,10 @@ function main(params) {
     const domains = name === "谷歌" ? GOOGLE.domains : (DOMAIN_MAP.get(name) || []);
     for (const d of domains) rules.push(`DOMAIN-SUFFIX,${d},${name}`);
   }
-  for (const [name, , , , siteSet] of SERVICES) {
-    if (siteSet) rules.push(`RULE-SET,${siteSet},${name}`);
+  // site 规则集同显式域名次序：google-site 含 youtube 域名，必须排在 youtube-site 之后
+  for (const name of explicitOrder) {
+    const svc = SERVICES.find(x => x[0] === name);
+    if (svc && svc[4]) rules.push(`RULE-SET,${svc[4]},${name}`);
   }
   rules.push(
     "DOMAIN-SUFFIX,cn,国内流量",
@@ -994,7 +1027,15 @@ function main(params) {
   const privPolicy = {};
   for (const src of [origDns["nameserver-policy"], origDns["proxy-server-nameserver-policy"]]) {
     if (!src || typeof src !== "object") continue;
-    for (const [k, v] of Object.entries(src)) if (matchNode(k)) privPolicy[k] = v;
+    for (const [k, v] of Object.entries(src)) {
+      if (!matchNode(k)) continue;
+      // 值里 #策略 引用了已被脚本移除的订阅组会让内核报错，只保留引用现存组的条目
+      const vals = (Array.isArray(v) ? v : [v]).filter(x => {
+        const mm = String(x).match(/#(.+)$/);
+        return !mm || mm[1] === "DIRECT" || scriptGroups.has(mm[1]) || extraNames.has(mm[1]);
+      });
+      if (vals.length) privPolicy[k] = Array.isArray(v) ? vals : vals[0];
+    }
   }
   if (Object.keys(privPolicy).length) out.dns["proxy-server-nameserver-policy"] = privPolicy;
   const PUBLIC_DNS = /223\.5\.5\.5|119\.29\.29\.29|114\.114|8\.8\.8\.8|8\.8\.4\.4|1\.1\.1\.1|1\.0\.0\.1|alidns|doh\.pub|dns\.google|cloudflare|quad9|opendns|adguard/i;
@@ -1003,7 +1044,11 @@ function main(params) {
   // 在手机上没有服务监听，保留会导致节点域名解析失败、全部超时
   const LOOPBACK_DNS = /(^|[/@])(127\.\d+\.\d+\.\d+|0\.0\.0\.0|localhost|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)([:/#]|$)/i;
   if (Array.isArray(origProxyDns) && origProxyDns.some(x => !PUBLIC_DNS.test(String(x)) && !LOOPBACK_DNS.test(String(x)))) {
-    out.dns["proxy-server-nameserver"] = origProxyDns.filter(x => !LOOPBACK_DNS.test(String(x)));
+    out.dns["proxy-server-nameserver"] = origProxyDns.filter(x => {
+      if (LOOPBACK_DNS.test(String(x))) return false;
+      const mm = String(x).match(/#(.+)$/);
+      return !mm || mm[1] === "DIRECT" || scriptGroups.has(mm[1]) || extraNames.has(mm[1]);
+    });
   }
   if (params.hosts && typeof params.hosts === "object") {
     for (const [k, v] of Object.entries(params.hosts)) {
