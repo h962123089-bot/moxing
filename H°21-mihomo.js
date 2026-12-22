@@ -778,7 +778,9 @@ function main(params) {
   if (lowNodes.length) groups.push(selectGroup("低倍率节点", ["低倍率自动", ...lowNodes], ICONS.low, TEST_URL));
   if (premiumNodes.length) groups.push(selectGroup("高倍率节点", ["高倍率自动", ...premiumNodes], ICONS.premium, TEST_URL));
   if (residentialNodes.length) groups.push(selectGroup("家宽节点", ["家宽自动", ...residentialNodes], ICONS.home, TEST_URL));
-  groups.push(selectGroup("兜底", appMembers, ICONS.final, TEST_URL));
+  // 兜底只放主代理：MATCH 流量与未收录的 IP 检测域名都经兜底，
+  // 若兜底留着静态等选项，历史选中残留会让出口在主代理与静态间来回跳。
+  groups.push(selectGroup("兜底", ["主代理"], ICONS.final, TEST_URL));
   // GLOBAL 只放主代理：客户端仪表盘测出口 IP 走 GLOBAL，
   // 若 GLOBAL 里留着静态等选项，历史选中残留会让出口显示与主代理不符。
   groups.push(selectGroup("GLOBAL", ["主代理"], ICONS.proxy, TEST_URL, true));
