@@ -1,7 +1,8 @@
 // H°21 — Concord 内核订阅覆写脚本（重写版）
 // 原创实现。分组：主代理/静态/国内流量 + 谷歌/AI/YouTube/Netflix/TikTok/Spotify/
 // E-Hentai/Telegram/Meta/X/Discord/GitHub/Microsoft/Apple/Steam/PayPal/兜底，
-// 低倍率/高倍率/家宽有节点才显示。各服务组默认适合地区（订阅里有才用），
+// 低倍率/高倍率/家宽有节点才显示。非 AI 组默认选最快（全地区自动池），
+// 最快池几乎全不行才切地区容灾；AI 组默认美国手动选。
 // 地区组第一项自动池（Concord smart 智能选优），也可手动钉节点；
 // 手动选择永远最外层，不被自动选优覆盖。国内流量默认直连，可切国内节点（免流）。
 // 垃圾节点屏蔽、247 地区识别、银行真 IP 直连、TG 裸 IP 前置、谷歌统一出口。
@@ -613,9 +614,9 @@ const isResidentialName = n => /家宽|住宅|家庭宽带|原生\s*IP|residenti
 // 不频繁换节点；服务组与静态组保持 select 手动外壳，其自动选项即这些 smart 池。
 // smart 是 Concord 专有类型，本脚本只适用于新版 FlClash，勿用于 mihomo 客户端。
 // 手动 select 永远在最外层，用户选择不被自动覆盖。
-function autoPool(name, members, smart) {
+function autoPool(name, members, smart, opts) {
   const g = { name, type: smart ? "smart" : "url-test", proxies: members,
-    hidden: true, url: TEST_URL, interval: smart ? 300 : 600, tolerance: 50, lazy: true,
+    hidden: true, url: (opts && opts.url) || TEST_URL, interval: (opts && opts.interval) || (smart ? 300 : 600), tolerance: 50, lazy: true,
     timeout: 5000, "max-failed-times": 3,
     // chatgpt.com 常回 403/503，google.com 和 paypal.com 回 302，
     // 只认 200 会让整池判死（empty-fallback 之后直接 REJECT）
@@ -669,7 +670,7 @@ function main(params) {
     seenExact.add(exact);
     const origName = node.name;
     // 节点名与脚本生成的隐藏组（XX·自动 / XX·地区容灾）重名会让内核报重名错误
-    let name = (RESERVED.has(origName) || /·(自动|地区容灾)$/.test(origName)) ? `${origName} 节点` : origName;
+    let name = (RESERVED.has(origName) || /·(自动|地区容灾|最快|最快池)$/.test(origName)) ? `${origName} 节点` : origName;
     if (usedNames.has(name)) { let i = 2; while (usedNames.has(`${name} #${i}`)) i++; name = `${name} #${i}`; }
     usedNames.add(name); node.name = name;
     if (!rename.has(origName)) rename.set(origName, name);
@@ -698,7 +699,7 @@ function main(params) {
     // 只保留指向「国内流量」的免流前置；其余删掉走直连节点本身
     if (d === "国内流量") { n["dialer-proxy"] = d; continue; }
     if (scriptGroups.has(d)) { delete n["dialer-proxy"]; continue; }
-    if (origGroups.has(d) && !RESERVED.has(d) && !/·(自动|地区容灾)$/.test(d) && !usedNames.has(d)) {
+    if (origGroups.has(d) && !RESERVED.has(d) && !/·(自动|地区容灾|最快|最快池)$/.test(d) && !usedNames.has(d)) {
       if (!extraNames.has(d)) {
         const og = origGroups.get(d);
         const members = [...new Set(og.proxies.map(m => {
@@ -740,6 +741,24 @@ function main(params) {
     const udpOk = base.filter(n => meta.get(n).udp > 0);
     return udpOk.length ? udpOk : base;
   };
+  // 默认选最快：非 AI 组默认项为「XX·最快」fallback 包装，第一顺位是
+  // 全地区节点的最快池（排除国内/未知地区，服务测速地址、300s lazy，
+  // 电信加权保留），最快池几乎全不行（测活连续失败）才切地区容灾，
+  // 恢复后自动切回。地区容灾仍保留在组内可手动选。
+  // 包装层 max-failed-times=3：最快池当前节点偶发测活失败时先由池内
+  // 换节点，不会立刻误切容灾；直测最快池本身，不经手动钉选。
+  const foreignNodes = names.filter(n => ![CN_REGION, OTHER_REGION].includes(meta.get(n).region));
+  const fastestNodes = poolMembers(foreignNodes.length ? foreignNodes : names);
+  const makeFastest = (name, pref, test) => {
+    const poolName = `${name}·最快池`;
+    const pool = autoPool(poolName, fastestNodes, true, { url: test, interval: 300 });
+    const fb = regionFallback(name, pref, regionNames, test);
+    if (!fb) return { groups: [pool], def: poolName, fbName: null };
+    const wrap = { name: `${name}·最快`, type: "fallback", proxies: [poolName, fb.name],
+      hidden: true, url: test, interval: 300, lazy: true,
+      timeout: 5000, "max-failed-times": 3, "expected-status": "200-503" };
+    return { groups: [pool, fb, wrap], def: wrap.name, fbName: fb.name };
+  };
   const groups = [...extraGroups];
   // 地区组：select 外壳（可手动钉节点），第一项自动池（smart）
   for (const r of regionNames) {
@@ -768,10 +787,10 @@ function main(params) {
   const foreignRegions = regionNames.filter(r => r !== CN_REGION && r !== OTHER_REGION);
   const mainMembers = mainPref ? [mainPref, ...foreignRegions.filter(r => r !== mainPref), ...poolOptions] : [...foreignRegions, ...poolOptions];
   const appMembers = ["主代理", ...foreignRegions, ...poolOptions];
-  const mainFallback = regionFallback("主代理", [JP, SG, KR, US], regionNames, TEST_URL);
-  if (mainFallback) groups.push(mainFallback);
+  const mainFast = makeFastest("主代理", [JP, SG, KR, US], TEST_URL);
+  groups.push(...mainFast.groups);
   groups.push(selectGroup("主代理",
-    mainFallback ? [mainFallback.name, ...mainMembers] : mainMembers, ICONS.proxy, TEST_URL));
+    [mainFast.def, ...(mainFast.fbName ? [mainFast.fbName] : []), ...mainMembers], ICONS.proxy, TEST_URL));
   const staticOrder = [...names].sort((a, b) =>
     rank(meta.get(a).region) - rank(meta.get(b).region) || a.localeCompare(b, "zh"));
   groups.push(selectGroup("静态", staticOrder, ICONS.static, TEST_URL));
@@ -780,15 +799,15 @@ function main(params) {
     ["DIRECT", ...(cnNodes.length ? [CN_REGION, ...cnNodes] : [])], ICONS.cn, "https://www.baidu.com/"));
   for (const [name, ic, test, pref] of SERVICES) {
     const def = pref.find(r => regionNames.includes(r));
-    const fb = AI_GROUP_SET.has(name) ? null : regionFallback(name, pref, regionNames, test);
-    if (fb) groups.push(fb);
+    const fast = AI_GROUP_SET.has(name) ? null : makeFastest(name, pref, test);
+    if (fast) groups.push(...fast.groups);
     // AI 组不放自动选择/家宽/低高倍率/静态：AI 出口地区敏感，
     // 残留选中这些跨地区池会让 AI 出口漂移，与「AI 不容灾」初衷矛盾
     const members = def
       ? [def, "主代理", ...foreignRegions.filter(r => r !== def),
          ...(AI_GROUP_SET.has(name) ? [] : poolOptions)]
       : appMembers;
-    groups.push(selectGroup(name, fb ? [fb.name, ...members] : members, ic, test));
+    groups.push(selectGroup(name, fast ? [fast.def, ...(fast.fbName ? [fast.fbName] : []), ...members] : members, ic, test));
   }
   if (lowNodes.length) groups.push(selectGroup("低倍率节点", ["低倍率自动", ...lowNodes], ICONS.low, TEST_URL));
   if (premiumNodes.length) groups.push(selectGroup("高倍率节点", ["高倍率自动", ...premiumNodes], ICONS.premium, TEST_URL));
@@ -823,7 +842,7 @@ function main(params) {
     "DOMAIN-SUFFIX,msftncsi.com,DIRECT",
     "DST-PORT,123,DIRECT",
     // HentaiPark 聚合多站点，域名五花八门易被 ads/cn 规则截胡，
-    // 进程规则前置整应用走 E-Hentai 组（默认日本容灾）
+    // 进程规则前置整应用走 E-Hentai 组（默认最快，容灾兜底）
     "PROCESS-NAME,com.hentaipark.hentai_park,E-Hentai",
     // 进程规则在安卓 TUN 下不一定命中，源站+CDN 域名规则作主力兜底，
     // 排在 ads/cn 之前防截胡（清单见 rules/hentaipark.list）
