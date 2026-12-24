@@ -364,10 +364,8 @@ const PROCESS_RULES = [
   ["org.thoughtcrime.securesms", "主代理"], ["jp.naver.line.android", "主代理"],
   // 游戏 / 开发（无总组，只有 Steam/GitHub 专属组）
   ["com.valvesoftware.android.steam.community", "Steam"], ["com.github.android", "GitHub"],
-  // 谷歌全家桶（含商店/服务框架，等同全局模式对该应用的效果）
-  ["com.android.vending", "谷歌"], ["com.google.android.gms", "谷歌"],
-  ["com.google.android.gms.persistent", "谷歌"], ["com.google.android.gms.unstable", "谷歌"],
-  ["com.google.android.gsf", "谷歌"], ["com.google.android.gm", "谷歌"],
+  // 谷歌全家桶（商店/服务框架进程已在规则前部显式前置，此处不重复）
+  ["com.google.android.gm", "谷歌"],
   ["com.google.android.apps.docs", "谷歌"], ["com.google.android.apps.maps", "谷歌"],
   ["com.google.android.apps.photos", "谷歌"],
   ["com.google.android.googlequicksearchbox", "谷歌"],
@@ -681,7 +679,7 @@ function regionFallback(name, pref, regionNames, test) {
   // 容灾直接测地区自动池，不经地区 select 外壳：地区组里手动钉的节点死了，
   // 不会让整个地区被误判不通而跳走；容灾出口也始终是该地区自动选优结果
   return { name: `${name}·地区容灾`, type: "fallback", proxies: ordered.map(r => `${r}·自动`),
-    hidden: true, url: test, interval: 600, lazy: true, // lazy：组被使用时才测活；容灾是兜底，600s 测活减半开销（最快池保持 300s）
+    hidden: true, url: test, interval: 600, lazy: true, // lazy：组被使用时才测活；容灾是兜底，600s 测活减半开销
     timeout: 5000, "max-failed-times": 3, "expected-status": expectedStatus(test) };
 }
 const selectGroup = (name, members, ic, test, hidden) => {
