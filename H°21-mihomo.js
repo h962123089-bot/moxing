@@ -1017,10 +1017,13 @@ function main(params) {
   const fastestNodes = poolMembers(foreignNodes.length ? foreignNodes : names);
   const makeFastest = (name, pref, test) => {
     const poolName = `${name}·最快池`;
-    // 谷歌对出口 IP 变化最敏感（跨地区漂移会被判异常流量），其最快池
-    // 只在偏好地区（日/新/韩/美，与容灾偏好一致）内选最快，收窄出口
-    // 地区范围；偏好地区无节点时回退全地区最快池，绝不留空池
-    const prefNodes = name === "谷歌"
+    // 账号/支付类对出口地区变化敏感（谷歌跨地区漂移已被判异常流量，
+    // PayPal 风控、Steam 商店区、Apple/Microsoft/Meta/X/Discord 账号
+    // 安全同理），其最快池只在各自偏好地区（与容灾偏好一致）内选最快，
+    // 收窄出口地区范围；偏好地区无节点时回退全地区最快池，绝不留空池。
+    // 视频类（YouTube/Netflix/TikTok/Spotify）不限制，港台最快照常可用
+    const PREF_LIMITED = ["谷歌", "PayPal", "Steam", "Apple", "Microsoft", "Meta", "X", "Discord"];
+    const prefNodes = PREF_LIMITED.includes(name)
       ? poolMembers(foreignNodes.filter(n => pref.includes(meta.get(n).region))) : [];
     const members = prefNodes.length ? prefNodes : fastestNodes;
     // 最快池跨地区选优，出口漂移风险最高：测活拉长到 600s、tolerance
