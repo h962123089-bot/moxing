@@ -653,7 +653,10 @@ function autoPool(name, members, smart, opts) {
   const url = (opts && opts.url) || TEST_URL;
   const useSmart = smart && SMART;
   const g = { name, type: useSmart ? "smart" : "url-test", proxies: members,
-    hidden: true, url, interval: (opts && opts.interval) || (useSmart ? 300 : 600), tolerance: 50, lazy: true,
+    hidden: true, url, interval: (opts && opts.interval) || (useSmart ? 300 : 600),
+    // tolerance 滞后：新节点须快过当前节点这么多 ms 才换，防延迟小幅
+    // 波动就跨地区漂移出口（谷歌等对出口 IP 变化敏感，会判异常流量）
+    tolerance: (opts && opts.tolerance) || 100, lazy: true,
     timeout: 5000, "max-failed-times": 3,
     "expected-status": expectedStatus(url),
     "empty-fallback": "REJECT" };
@@ -1004,7 +1007,7 @@ function main(params) {
     return udpOk.length ? udpOk : base;
   };
   // 默认选最快：非 AI 组默认项为「XX·最快」fallback 包装，第一顺位是
-  // 全地区节点的最快池（排除国内/未知地区，服务测速地址、300s lazy，
+  // 全地区节点的最快池（排除国内/未知地区，服务测速地址、600s lazy，
   // 电信加权保留），最快池几乎全不行（测活连续失败）才切地区容灾，
   // 恢复后自动切回。地区容灾仍保留在组内可手动选。
   // 包装层 max-failed-times=3：最快池当前节点偶发测活失败时先由池内
@@ -1016,12 +1019,16 @@ function main(params) {
   const fastestNodes = poolMembers(foreignNodes.length ? foreignNodes : names);
   const makeFastest = (name, pref, test) => {
     const poolName = `${name}·最快池`;
-    const pool = autoPool(poolName, fastestNodes, true, { url: test, interval: 300 });
+    // 最快池跨地区选优，出口漂移风险最高：测活拉长到 600s、tolerance
+    // 提到 200ms，新节点明显更快才换，宁可慢一点也别频繁换出口 IP
+    const pool = autoPool(poolName, fastestNodes, true, { url: test, interval: 600, tolerance: 200 });
     const fb = regionFallback(name, pref, regionNames, test);
     if (!fb) return { groups: [pool], def: poolName, fbName: null };
     const wrap = { name: `${name}·最快`, type: "fallback", proxies: [poolName, fb.name],
-      hidden: true, url: test, interval: 300, lazy: true,
-      timeout: 5000, "max-failed-times": 3, "expected-status": expectedStatus(test) };
+      hidden: true, url: test, interval: 600, lazy: true,
+      // 包装层测活与最快池同为 600s、连续失败 5 次才切容灾：偶发失败
+      // 先由池内换节点，避免包装层在最快池/容灾之间来回跳造成出口漂移
+      timeout: 5000, "max-failed-times": 5, "expected-status": expectedStatus(test) };
     return { groups: [pool, fb, wrap], def: wrap.name, fbName: fb.name };
   };
   const groups = [...extraGroups];
