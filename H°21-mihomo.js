@@ -11,7 +11,7 @@
 // 【内核版本要求】脚本不检测版本，但以下配置语法需要足够新的 mihomo：
 //   - fake-ip-filter 里的 "rule-set:xxx"  → 要求最高，需较新内核（老内核直接解析失败）
 //   - nameserver-policy 里的 "rule-set:xxx" → 同样需较新内核
-//   - empty-fallback / exclude-type        → 约 v1.19+
+//   - empty-fallback                       → 约 v1.19+
 //   - direct-nameserver / direct-nameserver-follow-policy → 约 v1.19+
 //   - providers 的 mrs 规则集               → v1.18+
 //   - tcp-concurrent / unified-delay / keep-alive-idle → 主流版本均支持
@@ -306,15 +306,15 @@ const JUNK_PATTERNS = [
   // 社群引流：tg群/QQ群/微信群/交流群/官方频道（「香港群岛」这类地名不受影响，群后不能跟岛）
   /(tg|telegram|电报|電報|qq|微信|vx|v信|官方|交流|用户|用戶|粉丝|粉絲)\s*(群(?!岛|島)|频道|頻道|channel)/i,
   /(群聊|加群|进群|進群|入群)/,
-  /(tg|telegram|电报|電報|频道|頻道|群组|群組)\s*[:：]?\s*@[\w]{3,}/i, /^\s*@[\w]{3,}\s*$/,
+  /(tg|telegram|电报|電報|频道|頻道|群组|群組)\s*[:：]?\s*@[\w]{3,}/i,
   /^\s*流量\s*[:：]/, /^\s*[【\[][^】\]]*(节点|節點|专线|專線|线路|線路|地区|地區)[】\]]\s*$/,
   // 分隔行/分区标题：-----VIP CN-国内免流区-----、===香港节点===、***专线区***
   /^\s*[-=_~*#+]{2,}.*[-=_~*#+]{2,}\s*$/,
   /^\s*[-=_~*]{3,}\s*\S/, /\S\s*[-=_~*]{3,}\s*$/,
   /(免流区|专区|專區|分区|分區|分组|分組|节点区|節點區|线路区|線路區)\s*[-=_~*]*$/,
-  // VIP 分隔/标题行：VIP、【VIP】、VIP专区、VIP CN-国内免流区 等
-  // 正常 VIP 节点保留，如「香港 VIP 01」「VIP专线-日本01」「[VIP] 新加坡 02」
-  /^\s*[-=_~*#+【\[(（]*\s*vip\s*(专区|專區|免流区|分区|分區|节点区|節點區|线路区|線路區|专线区|專線區|用户区|用戶區|会员区|會員區|节点|節點|线路|線路|专线|專線|会员|會員|用户|用戶|套餐|区|區)?\s*[-=_~*#+】\])）]*$/i,
+  // VIP 分隔/标题行：【VIP】、-----VIP-----、VIP专区、VIP CN-国内免流区 等
+  // 正常 VIP 节点保留，如「VIP」「香港 VIP 01」「VIP专线-日本01」「[VIP] 新加坡 02」
+  /^\s*(?:[-=_~*#+【\[(（]+\s*vip\s*[-=_~*#+】\])）]+|vip\s*(?:专区|專區|免流区|分区|分區|节点区|節點區|线路区|線路區|专线区|專線區|用户区|用戶區|会员区|會員區|节点|節點|线路|線路|专线|專線|会员|會員|用户|用戶|套餐|区|區))\s*$/i,
   /\bvip\b[^\n]*(免流区|专区|專區|分区|分區|节点区|節點區|线路区|線路區|专线区|專線區)/i,
   /(免流区|专区|專區|分区|分區|节点区|節點區|线路区|線路區|专线区|專線區)[^\n]*\bvip\b/i,
   /\bvip\s*(专区|專區|免流区|分区|分區|区|區)(?![\u4e00-\u9fff])/i,
@@ -395,6 +395,7 @@ const PROCESS_RULES = [
 // 进程规则后置：域名/IP 已命中的连接不触发进程查询（strict 延迟查询），
 // 只有未知域名/裸 IP 才查进程归组，这是与旧版最大的速度差之一。
 const CORE = "mihomo"; // concord | mihomo
+const SMART = false; // mihomo 无 smart 组类型，自动池一律 url-test
 const ICON_BASE = "https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@4a0a3cbc82adc6481801c0e8537b754d0a2f34dd/icons";
 const icon = n => `${ICON_BASE}/${n}.svg?v=13`;
 const ICONS = { proxy: icon("proxy"), static: icon("static"), cn: icon("cn"),
@@ -408,7 +409,7 @@ const ICONS = { proxy: icon("proxy"), static: icon("static"), cn: icon("cn"),
   paypal: icon("paypal"), low: icon("low"), premium: icon("premium"), home: icon("home") };
 const TEST_URL = "https://www.apple.com/library/test/success.html";
 const HK = "🇭🇰 香港", TW = "🇹🇼 台湾", JP = "🇯🇵 日本", SG = "🇸🇬 新加坡",
-      US = "🇺🇸 美国", KR = "🇰🇷 韩国", GB = "🇬🇧 英国", DE = "🇩🇪 德国", SE = "🇸🇪 瑞典", NL = "🇳🇱 荷兰", AE = "🇦🇪 阿联酋";
+      US = "🇺🇸 美国", KR = "🇰🇷 韩国", GB = "🇬🇧 英国", DE = "🇩🇪 德国";
 // 服务注册表：[组名, 图标, 测速, 默认地区偏好, 域名规则集, IP规则集]
 const SERVICES = [
   ["谷歌", ICONS.google, "https://www.google.com/", [JP, SG, KR, US], "google-site", "google-ip"],
@@ -439,7 +440,7 @@ const RULE_BASE = "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/
 const ruleSet = (path, behavior) => ({
   type: "http", behavior, format: "mrs",
   url: `${RULE_BASE}/${path}`,
-  path: `./ruleset/${path.replace(/\//g, "-")}`,
+  path: `./ruleset/${path.replace(/[\/!@]/g, "-")}`,
   interval: 86400, "etag-support": true, proxy: "DIRECT"
 });
 
@@ -500,8 +501,8 @@ const REQUIRED = {
   ss: ["cipher","password"], ssr: ["cipher","password","protocol","obfs"],
   vmess: ["uuid"], vless: ["uuid"], trojan: ["password"],
   hysteria: [], hysteria2: ["password"], tuic: [],
-  anytls: ["password"], snell: ["psk"], mieru: ["password"],
-  wireguard: ["private-key"], ssh: ["username"]
+  anytls: ["password"], snell: ["psk"], mieru: ["username", "password"],
+  wireguard: ["private-key"], ssh: ["username"] // ssh 另需 password 或 private-key，下方单独校验
 };
 const hasVal = v => v !== undefined && v !== null && String(v).trim() !== "";
 function isUsableNode(n) {
@@ -527,6 +528,7 @@ function isUsableNode(n) {
     const req = REQUIRED[n.type];
     if (req && req.some(f => !hasVal(n[f]))) return false;
   }
+  if (n.type === "ssh" && !hasVal(n.password) && !hasVal(n["private-key"])) return false;
   if (n.type === "wireguard" && !n["public-key"] && !Array.isArray(n.peers)) return false;
   // REALITY 不支持 ws 传输，这类节点内核直接报错且连不上，过滤掉
   if (n["reality-opts"] && String(n.network || "").toLowerCase() === "ws") return false;
@@ -632,24 +634,28 @@ function multiplierOf(name) {
   const v = m ? parseFloat(m[1]) : 1;
   return Number.isFinite(v) && v > 0 ? v : 1;
 }
-const isResidentialName = n => /家宽|住宅|家庭宽带|原生\s*IP|residential|(?<![A-Za-z])ISP(?![A-Za-z])/i.test(n);
+// 只认明确家宽表述：「原生 IP」只是 IP 归属类型、ISP 多为机房商家名，
+// 算进来会让家宽组被普通机房节点填满，故不收
+const isResidentialName = n => /家宽|住宅|家庭宽带|residential/i.test(n);
 
 // ---------- 组工厂 ----------
 // mihomo 版：所有自动池用 url-test 测速选优（官方 mihomo 无 smart 组类型）；
 // 服务组与静态组保持 select 手动外壳，其自动选项即这些 url-test 池。
 // 手动 select 永远在最外层，用户选择不被自动覆盖。
 // 测速状态码：Apple 测试页只回 200，认宽了会把回 502/503 的死节点
-// 当可用；服务测速地址（chatgpt 常回 403/503、google/paypal 回 302）
-// 只认 200 会让整池判死（empty-fallback 之后直接 REJECT），保持宽认
-const expectedStatus = url => url === TEST_URL ? "200" : "200-503";
+// 当可用；服务测速地址只认 200 也不行（google/paypal 回 302、chatgpt
+// 常回 403 挑战页，能回 403 说明链路与出口可达），故认一组明确集合，
+// 429/5xx 不再算可用，避免把被限流/后端挂掉的节点测成活节点
+const expectedStatus = url => url === TEST_URL ? "200" : "200/204/301/302/307/308/401/403";
 function autoPool(name, members, smart, opts) {
   const url = (opts && opts.url) || TEST_URL;
-  const g = { name, type: "url-test", proxies: members,
-    hidden: true, url, interval: (opts && opts.interval) || (600), tolerance: 50, lazy: true,
+  const useSmart = smart && SMART; // SMART=false，恒为 url-test
+  const g = { name, type: useSmart ? "smart" : "url-test", proxies: members,
+    hidden: true, url, interval: (opts && opts.interval) || (useSmart ? 300 : 600), tolerance: 50, lazy: true,
     timeout: 5000, "max-failed-times": 3,
     "expected-status": expectedStatus(url),
-    "empty-fallback": "REJECT", "exclude-type": "DIRECT" };
-  if (false) { // mihomo 无 smart 组，policy-priority 不下发
+    "empty-fallback": "REJECT" };
+  if (useSmart) { // mihomo 无 smart 组，policy-priority 不下发
     // policy-priority：延迟除以系数，>1 更优先，首个匹配生效。
     // 家里电信宽带：电信优化节点加权、移联节点降权；
     // 全局池再给日本/新加坡加权（看视频延迟与解锁更稳）。
@@ -664,6 +670,8 @@ function autoPool(name, members, smart, opts) {
 // 恢复后自动切回。AI 组不加（出口地区敏感，不自动漂移）。
 const AI_GROUP_SET = new Set(["ChatGPT","Claude","Gemini","Grok","Copilot","Perplexity","Muse","AI"]);
 function regionFallback(name, pref, regionNames, test) {
+  // 容灾尾部不放澳门：澳门节点少且不少服务按国内处理，容灾要的是稳，
+  // 不值得为它多测一轮；香港/台湾是常用解锁地区，保留在尾部兜底
   const ordered = [...pref.filter(r => regionNames.includes(r)),
     ...regionNames.filter(r => !pref.includes(r) && r !== CN_REGION && r !== OTHER_REGION && r !== "🇲🇴 澳门")];
   if (ordered.length < 2) return null;
@@ -795,11 +803,9 @@ const out = {
   "keep-alive-interval": 45, "keep-alive-idle": 45,
   "find-process-mode": "strict",
   profile: { "store-selected": true, "store-fake-ip": true },
-  ntp: { enable: true, "write-to-system": false, server: "ntp.aliyun.com", port: 123, interval: 360 },
+  ntp: { enable: true, "write-to-system": false, server: "ntp.aliyun.com", port: 123, interval: 30 }, // interval 单位是分钟（mihomo 文档），30 为默认值
   hosts: {
     "services.googleapis.cn": "services.googleapis.com",
-    "dns.google": ["8.8.8.8", "8.8.4.4"],
-    "cloudflare-dns.com": ["1.1.1.1", "1.0.0.1"],
     "doh.pub": ["1.12.12.12", "120.53.53.53"],
     "dns.alidns.com": ["223.5.5.5", "223.6.6.6"],
     "+.mcdn.bilivideo.com": ["0.0.0.0"],
@@ -893,7 +899,11 @@ function main(params) {
     if (!raw || typeof raw !== "object") continue;
     const node = normalizeNode(raw);
     if (!isUsableNode(node)) continue;
-    const exact = JSON.stringify(canonical(node));
+    // 去重不看 name：同 server/凭据不同名的重复节点只留一个；但地区/
+    // 倍率/家宽属性不同不算重复（名字携带的分组信息不能误杀）
+    const { name: _nm, ...nodeKey } = node;
+    const exact = JSON.stringify(canonical(nodeKey)) + "|" + regionOf(node.name)
+      + "|" + multiplierOf(node.name) + "|" + isResidentialName(node.name);
     if (seenExact.has(exact)) continue;
     seenExact.add(exact);
     const origName = node.name;
@@ -910,10 +920,10 @@ function main(params) {
   const scriptGroups = new Set(["主代理","静态","国内流量","兜底","自动选择","GLOBAL",
     ...SERVICES.map(x => x[0])]);
   for (const n of nodes) { const m = meta.get(n.name);
-    if (m.mult < 1 || (/低倍/.test(n.name) && m.mult <= 1)) scriptGroups.add("低倍率节点"), scriptGroups.add("低倍率自动");
-    if (m.mult > 1 || (/高倍/.test(n.name) && m.mult >= 1)) scriptGroups.add("高倍率节点"), scriptGroups.add("高倍率自动");
-    if (m.residential) scriptGroups.add("家宽节点"), scriptGroups.add("家宽自动"); }
-  for (const n of nodes) scriptGroups.add(meta.get(n.name).region), scriptGroups.add(`${meta.get(n.name).region}·自动`);
+    if (m.mult < 1 || (/低倍/.test(n.name) && m.mult <= 1)) { scriptGroups.add("低倍率节点"); scriptGroups.add("低倍率自动"); }
+    if (m.mult > 1 || (/高倍/.test(n.name) && m.mult >= 1)) { scriptGroups.add("高倍率节点"); scriptGroups.add("高倍率自动"); }
+    if (m.residential) { scriptGroups.add("家宽节点"); scriptGroups.add("家宽自动"); } }
+  for (const n of nodes) { scriptGroups.add(meta.get(n.name).region); scriptGroups.add(`${meta.get(n.name).region}·自动`); }
   const origGroups = new Map();
   for (const g of (Array.isArray(params["proxy-groups"]) ? params["proxy-groups"] : []))
     if (g && typeof g.name === "string" && Array.isArray(g.proxies)) origGroups.set(g.name.trim(), g);
@@ -997,6 +1007,9 @@ function main(params) {
   // 恢复后自动切回。地区容灾仍保留在组内可手动选。
   // 包装层 max-failed-times=3：最快池当前节点偶发测活失败时先由池内
   // 换节点，不会立刻误切容灾；直测最快池本身，不经手动钉选。
+  // 最快池含港澳台：按各服务测速地址实测选优，港台延迟低、解锁好，
+  // 测活本身能验服务可达性；与下方「自动选择」排除港澳台不同——那是
+  // 无服务语义的通用池，怕出口被部分服务按国内处理，故保守排除
   const foreignNodes = names.filter(n => ![CN_REGION, OTHER_REGION].includes(meta.get(n).region));
   const fastestNodes = poolMembers(foreignNodes.length ? foreignNodes : names);
   const makeFastest = (name, pref, test) => {
