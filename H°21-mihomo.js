@@ -1017,9 +1017,15 @@ function main(params) {
   const fastestNodes = poolMembers(foreignNodes.length ? foreignNodes : names);
   const makeFastest = (name, pref, test) => {
     const poolName = `${name}·最快池`;
+    // 谷歌对出口 IP 变化最敏感（跨地区漂移会被判异常流量），其最快池
+    // 只在偏好地区（日/新/韩/美，与容灾偏好一致）内选最快，收窄出口
+    // 地区范围；偏好地区无节点时回退全地区最快池，绝不留空池
+    const prefNodes = name === "谷歌"
+      ? poolMembers(foreignNodes.filter(n => pref.includes(meta.get(n).region))) : [];
+    const members = prefNodes.length ? prefNodes : fastestNodes;
     // 最快池跨地区选优，出口漂移风险最高：测活拉长到 600s、tolerance
     // 提到 200ms，新节点明显更快才换，宁可慢一点也别频繁换出口 IP
-    const pool = autoPool(poolName, fastestNodes, true, { url: test, interval: 600, tolerance: 200 });
+    const pool = autoPool(poolName, members, true, { url: test, interval: 600, tolerance: 200 });
     const fb = regionFallback(name, pref, regionNames, test);
     if (!fb) return { groups: [pool], def: poolName, fbName: null };
     const wrap = { name: `${name}·最快`, type: "fallback", proxies: [poolName, fb.name],
