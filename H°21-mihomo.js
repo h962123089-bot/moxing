@@ -720,6 +720,26 @@ const rules = [
   // 进程规则在安卓 TUN 下不一定命中，源站+CDN 域名规则作主力兜底，
   // 排在 ads/cn 之前防截胡（清单见 rules/hentaipark.list）
   "RULE-SET,own-hentaipark,E-Hentai",
+  // Play 商店下载域名显式前置：防 ads/games-cn 等前置集截走下载连接，
+  // 也防未知下载子域落兜底（商店更新失败的常见分流原因）
+  "DOMAIN-SUFFIX,play.google.com,谷歌",
+  "DOMAIN-SUFFIX,play.googleapis.com,谷歌",
+  "DOMAIN-SUFFIX,play-fe.googleapis.com,谷歌",
+  "DOMAIN-SUFFIX,android.clients.google.com,谷歌",
+  "DOMAIN-SUFFIX,dl.google.com,谷歌",
+  "DOMAIN-SUFFIX,dl-ssl.google.com,谷歌",
+  "DOMAIN-SUFFIX,googleplay.com,谷歌",
+  "DOMAIN-SUFFIX,gvt1.com,谷歌",
+  "DOMAIN-SUFFIX,gvt2.com,谷歌",
+  "DOMAIN-SUFFIX,gvt3.com,谷歌",
+  "DOMAIN-SUFFIX,gvt5.com,谷歌",
+  // 商店/服务框架进程前置：整应用走谷歌组，未知下载域名/裸 IP 不落兜底
+  // （进程规则原在最后，域名没命中才查；TUN 下命中率有限，故与域名规则双保险）
+  "PROCESS-NAME,com.android.vending,谷歌",
+  "PROCESS-NAME,com.google.android.gms,谷歌",
+  "PROCESS-NAME,com.google.android.gms.persistent,谷歌",
+  "PROCESS-NAME,com.google.android.gms.unstable,谷歌",
+  "PROCESS-NAME,com.google.android.gsf,谷歌",
   "RULE-SET,own-finance,国内流量",
   // IP 检测走主代理（仪表盘出口显示跟主代理一致）
   "RULE-SET,own-ip-check,主代理",
