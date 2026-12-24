@@ -418,8 +418,8 @@ const SERVICES = [
 ];
 const SVC_BY_NAME = new Map(SERVICES.map(x => [x[0], x]));
 const RULE_BASE = "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo";
-const mkSet = (behavior, format, url, path) => ({ type: "http", behavior, format, url, path,
-  interval: 86400, "etag-support": true, proxy: "DIRECT" });
+const mkSet = (behavior, format, url, path, interval) => ({ type: "http", behavior, format, url, path,
+  interval: interval || 86400, "etag-support": true, proxy: "DIRECT" });
 const ruleSet = (path, behavior) =>
   mkSet(behavior, "mrs", `${RULE_BASE}/${path}`, `./ruleset/${path.replace(/[\/!@]/g, "-")}`);
 
@@ -429,7 +429,7 @@ const OWN_SETS = {};
 for (const n of "ChatGPT Claude Gemini Grok Copilot Perplexity Muse AI YouTube 谷歌 Telegram Netflix TikTok Spotify Emby E-Hentai Meta X Discord GitHub Microsoft Apple Steam PayPal".split(" "))
   OWN_SETS[n] = n === "谷歌" ? "google" : n.toLowerCase();
 const ownSet = slug =>
-  mkSet("domain", "text", `${OWN_BASE}/${slug}.list`, `./ruleset/own-${slug}.list`);
+  mkSet("domain", "text", `${OWN_BASE}/${slug}.list`, `./ruleset/own-${slug}.list`, 21600); // 自有库 6 小时更新，改规则更快跟上
 
 const RESERVED_BASE = new Set([..."DIRECT REJECT REJECT-DROP GLOBAL PASS COMPATIBLE 主代理 静态 国内流量 兜底 自动选择 家宽节点 家宽自动 低倍率节点 高倍率节点 低倍率自动 高倍率自动".split(" "),
   OTHER_REGION, ...SERVICES.map(x => x[0]), ...REGIONS.map(r => r[0])]);
@@ -979,16 +979,16 @@ function main(params) {
     if (!fb) return { groups: [pool], def: poolName, fbName: null };
     const wrap = { name: `${name}·最快`, type: "fallback", proxies: [poolName, fb.name],
       hidden: true, url: test, interval: 600, lazy: true,
-      // max-failed-times：拨号连续失败 5 次触发强制测活，测活判死才切容灾；
+      // max-failed-times：拨号连续失败 3 次触发强制测活，测活判死才切容灾；
       // 偶发失败先由池内换节点，不急于整组切地区
-      timeout: 5000, "max-failed-times": 5, "expected-status": expectedStatus(test) };
+      timeout: 5000, "max-failed-times": 3, "expected-status": expectedStatus(test) };
     return { groups: [pool, fb, wrap], def: wrap.name, fbName: fb.name };
   };
   const groups = [...extraGroups];
   // 地区组：select 外壳（可手动钉节点），第一项自动池（smart）
   for (const r of regionNames) {
     const all = byRegion.get(r), autoName = `${r}·自动`;
-    groups.push(autoPool(autoName, poolMembers(all), true));
+    groups.push(autoPool(autoName, poolMembers(all), true, { interval: 600 })); // 地区池 600s（smart 从真实连接学习，测活减半）
     groups.push(selectGroup(r, [autoName, ...all], ICONS.proxy, TEST_URL, true));
   }
   const lowNodes = names.filter(n => meta.get(n).mult < 1 || (/低倍/.test(n) && meta.get(n).mult <= 1));
