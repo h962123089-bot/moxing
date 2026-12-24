@@ -394,14 +394,14 @@ const PROCESS_RULES = [
 // 只有未知域名/裸 IP 才查进程归组，这是与旧版最大的速度差之一。
 const CORE = "mihomo"; // concord | mihomo
 const SMART = false; // mihomo 无 smart 组类型，自动池一律 url-test
-const ICON_BASE = "https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@4a0a3cbc82adc6481801c0e8537b754d0a2f34dd/icons";
-const icon = n => `${ICON_BASE}/${n}.svg?v=13`;
+const ICON_BASE = "https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@5b80f7ad0730640eb3bffb667f05bc72639fc6a9/icons";
+const icon = n => `${ICON_BASE}/${n}.svg?v=14`;
 const ICONS = { proxy: icon("proxy"), static: icon("static"), cn: icon("cn"),
   ai: icon("ai"), chatgpt: icon("chatgpt"), claude: icon("claude"),
   copilot: icon("copilot"), grok: icon("grok"), perplexity: icon("perplexity"), gemini: icon("gemini"), muse: icon("muse"),
   final: icon("final"), google: icon("google"),
   youtube: icon("youtube"), netflix: icon("netflix"), tiktok: icon("tiktok"),
-  spotify: icon("spotify"), ehentai: icon("ehentai"), telegram: icon("telegram"),
+  spotify: icon("spotify"), emby: icon("emby"), ehentai: icon("ehentai"), telegram: icon("telegram"),
   meta: icon("meta"), x: icon("x"), discord: icon("discord"), github: icon("github"),
   microsoft: icon("microsoft"), apple: icon("apple"), steam: icon("steam"),
   paypal: icon("paypal"), low: icon("low"), premium: icon("premium"), home: icon("home") };
@@ -423,6 +423,9 @@ const SERVICES = [
   ["Netflix", ICONS.netflix, "https://www.netflix.com/", [JP, SG, KR, US], "netflix-site", "netflix-ip"],
   ["TikTok", ICONS.tiktok, "https://www.tiktok.com/", [JP, KR, SG, US], "tiktok-site", null],
   ["Spotify", ICONS.spotify, "https://open.spotify.com/", [JP, SG, KR, US], "spotify-site", null],
+  // Emby（机场赠送影视库）：服务器域名各机场不同、不可预知，靠进程规则归组；
+  // 雪山临境 Emby 屏蔽大陆与日本 IP，最快池/容灾只在港台新韩选，避开日本
+  ["Emby", ICONS.emby, "https://emby.media/", [HK, TW, SG, KR], null, null],
   ["E-Hentai", ICONS.ehentai, "https://e-hentai.org/", [JP, SG, KR, US], null, null],
   ["Telegram", ICONS.telegram, "https://api.telegram.org/", [SG, JP, KR], "telegram-site", "telegram-ip"],
   ["Meta", ICONS.meta, "https://www.facebook.com/", [JP, SG, KR, US], "facebook-site", "facebook-ip"],
@@ -449,7 +452,7 @@ const OWN_BASE = "https://fastly.jsdelivr.net/gh/h962123089-bot/moxing@main/rule
 const OWN_SETS = { "ChatGPT": "chatgpt", "Claude": "claude", "Gemini": "gemini",
   "Grok": "grok", "Copilot": "copilot", "Perplexity": "perplexity", "Muse": "muse",
   "AI": "ai", "YouTube": "youtube", "谷歌": "google", "Telegram": "telegram",
-  "Netflix": "netflix", "TikTok": "tiktok", "Spotify": "spotify", "E-Hentai": "e-hentai",
+  "Netflix": "netflix", "TikTok": "tiktok", "Spotify": "spotify", "Emby": "emby", "E-Hentai": "e-hentai",
   "Meta": "meta", "X": "x", "Discord": "discord", "GitHub": "github",
   "Microsoft": "microsoft", "Apple": "apple", "Steam": "steam", "PayPal": "paypal" };
 const ownSet = slug => ({
@@ -670,10 +673,13 @@ function autoPool(name, members, smart, opts) {
 // 地区容灾组（fallback）：按偏好顺序测活，当前地区不通自动切下一地区，
 // 恢复后自动切回。AI 组不加（出口地区敏感，不自动漂移）。
 const AI_GROUP_SET = new Set(["ChatGPT","Claude","Gemini","Grok","Copilot","Perplexity","Muse","AI"]);
-function regionFallback(name, pref, regionNames, test) {
+function regionFallback(name, pref, regionNames, test, onlyPref) {
   // 容灾尾部不放澳门：澳门节点少且不少服务按国内处理，容灾要的是稳，
   // 不值得为它多测一轮；香港/台湾是常用解锁地区，保留在尾部兜底
-  const ordered = [...pref.filter(r => regionNames.includes(r)),
+  // onlyPref（Emby）：容灾只在偏好地区内切（港→台→新→韩），尾部不补
+  // 日本等其他地区，防容灾切到被 Emby 服务器屏蔽的日本出口
+  const ordered = onlyPref ? pref.filter(r => regionNames.includes(r))
+    : [...pref.filter(r => regionNames.includes(r)),
     ...regionNames.filter(r => !pref.includes(r) && r !== CN_REGION && r !== OTHER_REGION && r !== "🇲🇴 澳门")];
   if (ordered.length < 2) return null;
   // 容灾直接测地区自动池，不经地区 select 外壳：地区组里手动钉的节点死了，
@@ -718,6 +724,15 @@ const rules = [
   // 进程规则在安卓 TUN 下不一定命中，源站+CDN 域名规则作主力兜底，
   // 排在 ads/cn 之前防截胡（清单见 rules/hentaipark.list）
   "RULE-SET,own-hentaipark,E-Hentai",
+  // Emby 客户端进程前置整应用走 Emby 组：机场 Emby 服务器域名不可预知，
+  // 域名规则只能兜官网/Connect，进程是主力（TUN 下命中率有限，双保险）。
+  // 包名已查证：Yamby/官方/AfuseKt/Hills/VidHub/官方 TV 版
+  "PROCESS-NAME,com.hush.yamby,Emby",
+  "PROCESS-NAME,com.mb.android,Emby",
+  "PROCESS-NAME,tv.emby.embyatv,Emby",
+  "PROCESS-NAME,com.attempt.afusekt,Emby",
+  "PROCESS-NAME,com.mountains.hills,Emby",
+  "PROCESS-NAME,com.oumi.utility.media.hub,Emby",
   // Play 商店下载域名显式前置：防 ads/games-cn 等前置集截走下载连接，
   // 也防未知下载子域落兜底（商店更新失败的常见分流原因）
   "DOMAIN-SUFFIX,play.google.com,谷歌",
@@ -1040,14 +1055,19 @@ function main(params) {
     // 安全同理），其最快池只在各自偏好地区（与容灾偏好一致）内选最快，
     // 收窄出口地区范围；偏好地区无节点时回退全地区最快池，绝不留空池。
     // 视频类（YouTube/Netflix/TikTok/Spotify）不限制，港台最快照常可用
-    const PREF_LIMITED = ["谷歌", "PayPal", "Steam", "Apple", "Microsoft", "Meta", "X", "Discord"];
+    const PREF_LIMITED = ["谷歌", "PayPal", "Steam", "Apple", "Microsoft", "Meta", "X", "Discord", "Emby"];
     const prefNodes = PREF_LIMITED.includes(name)
       ? poolMembers(foreignNodes.filter(n => pref.includes(meta.get(n).region))) : [];
-    const members = prefNodes.length ? prefNodes : fastestNodes;
+    // Emby 偏好地区无节点时回退也先排除日本（服务器屏蔽日本 IP），
+    // 实在只有日本节点才用日本，绝不留空池
+    const nonJpNodes = name === "Emby"
+      ? poolMembers(foreignNodes.filter(n => meta.get(n).region !== JP)) : [];
+    const members = prefNodes.length ? prefNodes
+      : (nonJpNodes.length ? nonJpNodes : fastestNodes);
     // 最快池跨地区选优，出口漂移风险最高：测活拉长到 600s、tolerance
     // 提到 200ms，新节点明显更快才换，宁可慢一点也别频繁换出口 IP
     const pool = autoPool(poolName, members, true, { url: test, interval: 600, tolerance: 200 });
-    const fb = regionFallback(name, pref, regionNames, test);
+    const fb = regionFallback(name, pref, regionNames, test, name === "Emby");
     if (!fb) return { groups: [pool], def: poolName, fbName: null };
     const wrap = { name: `${name}·最快`, type: "fallback", proxies: [poolName, fb.name],
       hidden: true, url: test, interval: 600, lazy: true,
