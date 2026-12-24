@@ -2,7 +2,9 @@
 // 原创实现。分组：主代理/静态/国内流量 + 谷歌/AI/YouTube/Netflix/TikTok/Spotify/
 // E-Hentai/Telegram/Meta/X/Discord/GitHub/Microsoft/Apple/Steam/PayPal/兜底，
 // 低倍率/高倍率/家宽有节点才显示。非 AI 组默认选最快（全地区自动池），
-// 最快池几乎全不行才切地区容灾；AI 组默认美国手动选。
+// 最快池几乎全不行才切地区容灾；谷歌组例外，默认地区容灾（日→新→韩→美，
+// 商店下载对出口漂移敏感，最快池跨地区换节点会让 Play 商店更新失败，
+// 「谷歌·最快」保留在组内第二项可手动选）；AI 组默认美国手动选。
 // 地区组第一项自动池（Concord smart 智能选优），也可手动钉节点；
 // 手动选择永远最外层，不被自动选优覆盖。国内流量默认直连，可切国内节点（免流）。
 // 垃圾节点屏蔽、247 地区识别、银行真 IP 直连、TG 裸 IP 前置、谷歌统一出口。
@@ -1129,7 +1131,15 @@ function main(params) {
              : (foreignRegions.length ? foreignRegions : ["主代理"]))
       : (def ? [def, "主代理", ...foreignRegions.filter(r => r !== def), ...poolOptions]
              : appMembers);
-    groups.push(selectGroup(name, fast ? [fast.def, ...(fast.fbName ? [fast.fbName] : []), ...members] : members, ic, test));
+    // 谷歌组默认地区容灾、最快第二：Play 商店下载会话中途出口漂移就失败，
+    // 实测手动钉日本能更新、最快池默认会断；容灾按日→新→韩→美固定地区
+    // 顺序，地区内自动池选优，出口地区稳定。无容灾组（偏好地区不足）时
+    // 退回最快默认，绝不留空组。其余非 AI 组默认最快不变
+    const fastMembers = !fast ? members
+      : (name === "谷歌" && fast.fbName)
+        ? [fast.fbName, fast.def, ...members]
+        : [fast.def, ...(fast.fbName ? [fast.fbName] : []), ...members];
+    groups.push(selectGroup(name, fastMembers, ic, test));
   }
   if (lowNodes.length) groups.push(selectGroup("低倍率节点", ["低倍率自动", ...lowNodes], ICONS.low, TEST_URL));
   if (premiumNodes.length) groups.push(selectGroup("高倍率节点", ["高倍率自动", ...premiumNodes], ICONS.premium, TEST_URL));
