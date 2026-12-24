@@ -486,6 +486,13 @@ function normalizeNode(raw) {
   node.type = String(node.type || "").trim().toLowerCase();
   node.server = String(node.server || "").trim();
   node.port = Number(node.port);
+  // Hysteria 端口跳跃只写 ports（"20000-30000" / "443,8443"）不写 port 的
+  // 节点是合法写法，取第一个端口补 port，否则会被端口校验误删
+  if (Array.isArray(node.ports)) node.ports = node.ports.join(",");
+  if ((!Number.isInteger(node.port) || node.port < 1 || node.port > 65535) && node.ports != null) {
+    const pm = String(node.ports).match(/\d+/);
+    if (pm) node.port = Number(pm[0]);
+  }
   for (const f of ["tun","external-ui","external-ui-url","mixed-port","external-controller"]) delete node[f];
   return node;
 }
@@ -573,8 +580,13 @@ function regionOf(name) {
     const hit = FLAG_TO_REGION.get(m[0]);
     if (hit && (!flagHit || m.index < flagHit[0])) flagHit = [m.index, hit];
   }
+  // NF/AI/CF/WS/SS/TLS 在节点名里多是 Netflix/AI/Cloudflare/WebSocket/
+  // Shadowsocks/TLS 等协议或服务缩写，不是诺福克岛/安圭拉/中非/萨摩亚/
+  // 南苏丹/图卢兹机场，字母代码识别时跳过，避免抢走国旗与地名
+  const AMBIGUOUS_CODES = new Set(["NF", "AI", "CF", "WS", "SS", "TLS"]);
   let codeHit = null;
   for (const m of name.matchAll(/(?<![A-Za-z])([A-Za-z]{2,3})(?![A-Za-z])/g)) {
+    if (AMBIGUOUS_CODES.has(m[1].toUpperCase())) continue;
     const hit = CODE_TO_REGION.get(m[1].toUpperCase());
     if (!hit) continue;
     if (m[1] !== m[1].toUpperCase()) {
@@ -588,14 +600,28 @@ function regionOf(name) {
   const candidates = [];
   for (const ch of new Set(lower)) { const b = BUCKETS.get(ch); if (b) candidates.push(...b); }
   candidates.sort((a, c) => c[2] - a[2]);
-  let wordHit = null;
+  const wordHits = [];
   for (const [matcher, label] of candidates) {
-    if (matcher instanceof RegExp ? matcher.test(name) : lower.includes(matcher)) { wordHit = label; break; }
+    if (wordHits.includes(label)) continue;
+    if (matcher instanceof RegExp ? matcher.test(name) : lower.includes(matcher)) wordHits.push(label);
   }
+  const wordHit = wordHits[0] || null;
   let result;
-  if (wordHit && codeHit && wordHit !== codeHit) {
-    result = (wordHit === CN_REGION && [HK, TW, "🇲🇴 澳门"].includes(codeHit)) ? codeHit : wordHit;
-  } else result = wordHit || codeHit || (flagHit && flagHit[1]) || OTHER_REGION;
+  if (name.includes("回国")) {
+    result = CN_REGION; // 回国节点落地在国内，名字里的境外地名是出发地
+  } else if (wordHit === CN_REGION) {
+    // 中转命名「广州-日本」「上海-美国」「广州-JP」：大陆地名是入口，
+    // 同时出现境外地名/国旗/代码时落地取境外，否则会被误归大陆
+    // 进不了自动池、出口与所选地区不符
+    result = wordHits.find(r => r !== CN_REGION)
+      || (flagHit && flagHit[1] !== CN_REGION ? flagHit[1] : null)
+      || (codeHit && codeHit !== CN_REGION ? codeHit : null)
+      || CN_REGION;
+  } else {
+    // 无地名命中时国旗优先于字母代码：「🇸🇬 NF 01」是新加坡 Netflix 节点，
+    // 不是诺福克岛
+    result = wordHit || (flagHit && flagHit[1]) || codeHit || OTHER_REGION;
+  }
   regionCache.set(name, result);
   return result;
 }
@@ -614,13 +640,16 @@ const isResidentialName = n => /家宽|住宅|家庭宽带|原生\s*IP|residenti
 // 不频繁换节点；服务组与静态组保持 select 手动外壳，其自动选项即这些 smart 池。
 // smart 是 Concord 专有类型，本脚本只适用于新版 FlClash，勿用于 mihomo 客户端。
 // 手动 select 永远在最外层，用户选择不被自动覆盖。
+// 测速状态码：Apple 测试页只回 200，认宽了会把回 502/503 的死节点
+// 当可用；服务测速地址（chatgpt 常回 403/503、google/paypal 回 302）
+// 只认 200 会让整池判死（empty-fallback 之后直接 REJECT），保持宽认
+const expectedStatus = url => url === TEST_URL ? "200" : "200-503";
 function autoPool(name, members, smart, opts) {
+  const url = (opts && opts.url) || TEST_URL;
   const g = { name, type: smart ? "smart" : "url-test", proxies: members,
-    hidden: true, url: (opts && opts.url) || TEST_URL, interval: (opts && opts.interval) || (smart ? 300 : 600), tolerance: 50, lazy: true,
+    hidden: true, url, interval: (opts && opts.interval) || (smart ? 300 : 600), tolerance: 50, lazy: true,
     timeout: 5000, "max-failed-times": 3,
-    // chatgpt.com 常回 403/503，google.com 和 paypal.com 回 302，
-    // 只认 200 会让整池判死（empty-fallback 之后直接 REJECT）
-    "expected-status": "200-503",
+    "expected-status": expectedStatus(url),
     "empty-fallback": "REJECT", "exclude-type": "DIRECT" };
   if (smart) {
     // policy-priority：延迟除以系数，>1 更优先，首个匹配生效。
@@ -644,7 +673,7 @@ function regionFallback(name, pref, regionNames, test) {
   // 不会让整个地区被误判不通而跳走；容灾出口也始终是该地区自动选优结果
   return { name: `${name}·地区容灾`, type: "fallback", proxies: ordered.map(r => `${r}·自动`),
     hidden: true, url: test, interval: 300, lazy: true, // lazy：组被使用时才测活，16 个容灾组不常驻刷测活流量
-    timeout: 5000, "max-failed-times": 3, "expected-status": "200-503" };
+    timeout: 5000, "max-failed-times": 3, "expected-status": expectedStatus(test) };
 }
 const selectGroup = (name, members, ic, test, hidden) => {
   const g = { name, type: "select", proxies: [...new Set(members)], icon: ic };
@@ -653,9 +682,210 @@ const selectGroup = (name, members, ic, test, hidden) => {
   return g;
 };
 
+// ---------- 规则编译（平铺 proxies 与纯 proxy-providers 共用） ----------
+function buildRules() {
+const rules = [
+  "RULE-SET,private-site,DIRECT",
+  "RULE-SET,private-ip,DIRECT,no-resolve",
+  // Telegram DC 裸 IP 前置（MTProto 上传/下载/通话不带域名）
+  "IP-CIDR,149.154.160.0/20,Telegram,no-resolve",
+  "IP-CIDR,91.108.4.0/22,Telegram,no-resolve",
+  "IP-CIDR,91.108.8.0/21,Telegram,no-resolve",
+  "IP-CIDR,91.108.16.0/21,Telegram,no-resolve",
+  "IP-CIDR,91.108.56.0/22,Telegram,no-resolve",
+  "IP-CIDR,95.161.64.0/20,Telegram,no-resolve",
+  "IP-CIDR,185.76.151.0/24,Telegram,no-resolve",
+  "IP-CIDR,91.105.192.0/23,Telegram,no-resolve",
+  "IP-CIDR6,2001:67c:4e8::/48,Telegram,no-resolve",
+  "IP-CIDR6,2001:b28:f23c::/47,Telegram,no-resolve",
+  "IP-CIDR6,2001:b28:f23f::/48,Telegram,no-resolve",
+  "IP-CIDR6,2a0a:f280::/32,Telegram,no-resolve",
+  "DOMAIN-SUFFIX,push.apple.com,DIRECT",
+  "DOMAIN,captive.apple.com,DIRECT",
+  "DOMAIN-SUFFIX,msftconnecttest.com,DIRECT",
+  "DOMAIN-SUFFIX,msftncsi.com,DIRECT",
+  "DST-PORT,123,DIRECT",
+  // HentaiPark 聚合多站点，域名五花八门易被 ads/cn 规则截胡，
+  // 进程规则前置整应用走 E-Hentai 组（默认最快，容灾兜底）
+  "PROCESS-NAME,com.hentaipark.hentai_park,E-Hentai",
+  // 进程规则在安卓 TUN 下不一定命中，源站+CDN 域名规则作主力兜底，
+  // 排在 ads/cn 之前防截胡（清单见 rules/hentaipark.list）
+  "RULE-SET,own-hentaipark,E-Hentai",
+  "RULE-SET,own-finance,国内流量",
+  // IP 检测走主代理（仪表盘出口显示跟主代理一致）
+  "RULE-SET,own-ip-check,主代理",
+  "RULE-SET,ads,REJECT",
+  // apple-cn / microsoft-cn / games-cn / games-download-cn 必须排在
+  // 对应的 apple-site / microsoft-site / steam-site 及宽泛显式域名之前，
+  // 否则国区 CDN 与 Steam 游戏下载会被整片截到代理组。
+  "RULE-SET,apple-cn,国内流量",
+  "RULE-SET,microsoft-cn,国内流量",
+  "RULE-SET,games-cn,国内流量",
+  "RULE-SET,games-download-cn,国内流量"
+];
+// ★ 顺序关键：显式域名 + 各服务 site 规则集必须在 geolocation-cn / cn-site 之前。
+// cn-site(geosite/cn.mrs) 收着 google.cn、apple.com.cn、microsoft.com(CN) 等
+// 「海外服务在国内的站点」，一旦排在这些显式规则前面，会把它们整片截到
+// 「国内流量」组，服务分流规则形同虚设。
+// 相对次序保持：AI → YouTube → 谷歌 → 其余服务（Gemini/YouTube 子域不被
+// google.com 这类宽泛规则抢走）。
+const AI_GROUPS = ["ChatGPT", "Claude", "Gemini", "Grok", "Copilot", "Perplexity", "Muse", "AI"];
+const explicitOrder = [...AI_GROUPS, "YouTube", "谷歌", ...SERVICES.map(s => s[0]).filter(n => ![...AI_GROUPS,"YouTube","谷歌"].includes(n))];
+for (const name of explicitOrder)
+  rules.push(`RULE-SET,own-${OWN_SETS[name]},${name}`);
+// site 规则集同显式域名次序：google-site 含 youtube 域名，必须排在 youtube-site 之后
+for (const name of explicitOrder) {
+  const svc = SERVICES.find(x => x[0] === name);
+  if (svc && svc[4]) rules.push(`RULE-SET,${svc[4]},${name}`);
+}
+rules.push(
+  "DOMAIN-SUFFIX,cn,国内流量",
+  "RULE-SET,geolocation-cn,国内流量",
+  "RULE-SET,cn-site,国内流量"
+);
+for (const [, , , , , ipSet] of SERVICES) {
+  if (ipSet) rules.push(`RULE-SET,${ipSet},${SERVICES.find(s => s[5] === ipSet)[0]},no-resolve`);
+}
+rules.push("RULE-SET,cn-ip,国内流量,no-resolve");
+// 进程规则最后（MATCH 前）：只有域名/IP 都没命中的连接才查进程
+for (const [pkg, grp] of PROCESS_RULES) rules.push(`PROCESS-NAME,${pkg},${grp}`);
+// 不加 NETWORK,UDP,REJECT：未命中规则的 UDP（QUIC/游戏/通话）走兜底
+// 主代理，不整体拦掉
+rules.push("MATCH,兜底");
+
+  return rules;
+}
+function buildProviders() {
+const providers = {
+  "private-site": ruleSet("geosite/private.mrs", "domain"),
+  "private-ip": ruleSet("geoip/private.mrs", "ipcidr"),
+  "ads": ruleSet("geosite/category-ads-all.mrs", "domain"),
+  "geolocation-cn": ruleSet("geosite/geolocation-cn.mrs", "domain"),
+  "cn-site": ruleSet("geosite/cn.mrs", "domain"),
+  "apple-cn": ruleSet("geosite/apple@cn.mrs", "domain"),
+  "microsoft-cn": ruleSet("geosite/microsoft@cn.mrs", "domain"),
+  "games-cn": ruleSet("geosite/category-games@cn.mrs", "domain"),
+  "games-download-cn": ruleSet("geosite/category-game-platforms-download@cn.mrs", "domain"),
+  "cn-ip": ruleSet("geoip/cn.mrs", "ipcidr"),
+};
+const SITE_PATHS = { "ai-site":"geosite/category-ai-!cn.mrs", "youtube-site":"geosite/youtube.mrs",
+  "netflix-site":"geosite/netflix.mrs", "tiktok-site":"geosite/tiktok.mrs",
+  "spotify-site":"geosite/spotify.mrs", "telegram-site":"geosite/telegram.mrs",
+  "facebook-site":"geosite/facebook.mrs", "twitter-site":"geosite/twitter.mrs",
+  "discord-site":"geosite/discord.mrs", "github-site":"geosite/github.mrs",
+  "microsoft-site":"geosite/microsoft.mrs", "apple-site":"geosite/apple.mrs",
+  "steam-site":"geosite/steam.mrs", "google-site":"geosite/google.mrs" };
+const IP_PATHS = { "telegram-ip":"geoip/telegram.mrs", "facebook-ip":"geoip/facebook.mrs",
+  "twitter-ip":"geoip/twitter.mrs", "netflix-ip":"geoip/netflix.mrs", "google-ip":"geoip/google.mrs" };
+for (const slug of Object.values(OWN_SETS)) providers[`own-${slug}`] = ownSet(slug);
+providers["own-finance"] = ownSet("finance");
+providers["own-ip-check"] = ownSet("ip-check");
+providers["own-hentaipark"] = ownSet("hentaipark");
+for (const [k, p] of Object.entries(SITE_PATHS)) providers[k] = ruleSet(p, "domain");
+for (const [k, p] of Object.entries(IP_PATHS)) providers[k] = ruleSet(p, "ipcidr");
+
+  return providers;
+}
+
+function baseOut(groups, proxies, providers, rules) {
+const out = {
+  mode: "rule",
+  "log-level": "warning",
+  ipv6: true,
+  "unified-delay": true,
+  "tcp-concurrent": true,
+  "keep-alive-interval": 45, "keep-alive-idle": 45,
+  "find-process-mode": "strict",
+  profile: { "store-selected": true, "store-fake-ip": true },
+  ntp: { enable: true, "write-to-system": false, server: "ntp.aliyun.com", port: 123, interval: 360 },
+  hosts: {
+    "services.googleapis.cn": "services.googleapis.com",
+    "dns.google": ["8.8.8.8", "8.8.4.4"],
+    "cloudflare-dns.com": ["1.1.1.1", "1.0.0.1"],
+    "doh.pub": ["1.12.12.12", "120.53.53.53"],
+    "dns.alidns.com": ["223.5.5.5", "223.6.6.6"],
+    "+.mcdn.bilivideo.com": ["0.0.0.0"],
+    "+.mcdn.bilivideo.cn": ["0.0.0.0"],
+    "+.edge.mountaintoys.cn": ["0.0.0.0"],
+    "+.h2.smtcdns.net": ["0.0.0.0"]
+  },
+  proxies,
+  "proxy-groups": groups,
+  "rule-providers": providers,
+  rules,
+  dns: {
+    enable: true, ipv6: true, "enhanced-mode": "fake-ip",
+    "cache-algorithm": "arc", "use-hosts": true, "use-system-hosts": true,
+    "respect-rules": false, "prefer-h3": false,
+    "fake-ip-range": "198.18.0.1/15", "fake-ip-range6": "2001:2::1/48",
+    "fake-ip-filter": ["rule-set:cn-site", "rule-set:private-site",
+      "+.mtalk.google.com", "+.fcm.googleapis.com", "*.lan", "*.local", "+.home.arpa",
+      "+.in-addr.arpa", "+.ip6.arpa", "+.msftconnecttest.com", "+.msftncsi.com",
+      "captive.apple.com", "+.ntp.org", "time.apple.com", "time.windows.com",
+      "localhost.ptlogin2.qq.com", "+.stun.*.*", "+.stun.*.*.*",
+      "+.srv.nintendo.net", "+.stun.playstation.net", "+.battlenet.com.cn",
+      "rule-set:own-finance"],
+    "default-nameserver": ["223.5.5.5", "119.29.29.29"],
+    // 海外解析走 DoH 经主代理（TCP，可靠；明文 UDP 经代理常被节点拒/超时）
+    nameserver: ["https://1.1.1.1/dns-query#主代理", "https://8.8.8.8/dns-query#主代理"],
+    // 纯 IP 的 nameserver 不需要 #策略后缀（# 只对 DoH/DoT 这类 URL 有意义），
+    // 而且这两个键本身固定走直连；去掉可避免部分内核把它当 URL 解析报错
+    "proxy-server-nameserver": ["223.5.5.5", "119.29.29.29"],
+    "direct-nameserver": ["223.5.5.5", "119.29.29.29"],
+    "direct-nameserver-follow-policy": true,
+    "nameserver-policy": {
+      "rule-set:cn-site": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
+      "+.cn": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
+      "rule-set:own-finance": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
+      "+.mtalk.google.com": ["https://8.8.8.8/dns-query#谷歌", "https://1.1.1.1/dns-query#谷歌"],
+      "+.fcm.googleapis.com": ["https://8.8.8.8/dns-query#谷歌", "https://1.1.1.1/dns-query#谷歌"],
+      "rule-set:private-site": ["system"]
+    }
+  }
+  // 不开 sniffer：fake-ip 已知域名，嗅探只加延迟；纯 IP 靠 IP 集+进程规则
+};
+if (CORE === "concord") {
+  // Concord/FlClash TUN：BBR 拥塞控制（高延迟上传吞吐），其余交给客户端
+  out.tun = { enable: true, "auto-route": true, "strict-route": true,
+    "auto-detect-interface": true, "congestion-controller": "bbr",
+    "dns-hijack": ["any:53", "tcp://any:53"] };
+}
+  return out;
+}
+
+// 纯 proxy-providers 订阅：脚本执行时拿不到 provider 里的节点名，
+ // 无法做地区分组与垃圾过滤。保留 provider 原样，组用 use 引用全部节点，
+ // 规则/规则集/DNS 与平铺版完全一致；非 AI 组默认自动选择（全节点测速
+ // 选优），AI 组默认主代理手动选，出口不自动漂移。
+function providerMain(pp, providerNames) {
+  const use = [...providerNames];
+  const auto = autoPool("自动选择", [], CORE === "concord");
+  auto.use = use;
+  const groups = [auto];
+  const withUse = g => { g.use = use; return g; };
+  groups.push(withUse(selectGroup("主代理", ["自动选择"], ICONS.proxy, TEST_URL)));
+  groups.push(withUse(selectGroup("静态", [], ICONS.static, TEST_URL)));
+  groups.push(selectGroup("国内流量", ["DIRECT"], ICONS.cn, "https://www.baidu.com/"));
+  for (const [name, ic, test] of SERVICES) {
+    const members = AI_GROUP_SET.has(name) ? ["主代理"] : ["自动选择", "主代理"];
+    groups.push(withUse(selectGroup(name, members, ic, test)));
+  }
+  groups.push(selectGroup("兜底", ["主代理"], ICONS.final, TEST_URL));
+  groups.push(selectGroup("GLOBAL", ["主代理"], ICONS.proxy, TEST_URL, true));
+  const out = baseOut(groups, [], buildProviders(), buildRules());
+  delete out.proxies;
+  out["proxy-providers"] = Object.fromEntries(providerNames.map(n => [n, pp[n]]));
+  return out;
+}
+
 function main(params) {
   if (!params || !Array.isArray(params.proxies) || params.proxies.length === 0) {
-    throw new Error("H°21: 订阅里没有可用节点（需要平铺 proxies 格式）");
+    const pp = params && params["proxy-providers"];
+    const providerNames = pp && typeof pp === "object"
+      ? Object.keys(pp).filter(k => pp[k] && typeof pp[k] === "object" && typeof pp[k].type === "string")
+      : [];
+    if (providerNames.length) return providerMain(pp, providerNames);
+    throw new Error("H°21: 订阅里没有可用节点（需要平铺 proxies 或 proxy-providers 格式）");
   }
   const RESERVED = new Set(["DIRECT","REJECT","REJECT-DROP","GLOBAL","PASS","COMPATIBLE",
     "主代理","静态","国内流量","兜底","自动选择","家宽节点","家宽自动","低倍率节点","高倍率节点",
@@ -712,7 +942,7 @@ function main(params) {
           if (["url-test","fallback","load-balance"].includes(og.type)) {
             eg.type = og.type; eg.url = og.url || TEST_URL;
             eg.interval = Number(og.interval) > 0 ? Number(og.interval) : 300;
-            eg.lazy = true; eg.timeout = 5000; eg["expected-status"] = "200-503";
+            eg.lazy = true; eg.timeout = 5000; eg["expected-status"] = expectedStatus(eg.url);
             if (og.type === "url-test") eg.tolerance = Number(og.tolerance) >= 0 ? Number(og.tolerance) : 50;
           } else eg.type = "select";
           extraGroups.push(eg); extraNames.add(d);
@@ -728,6 +958,28 @@ function main(params) {
     const r = meta.get(n.name).region;
     if (!byRegion.has(r)) byRegion.set(r, []);
     byRegion.get(r).push(n.name);
+  }
+  // dialer-proxy 成环检测：节点→节点互指、节点→前置组（组里含它自己）、
+  // 国内节点→国内流量（组里含国内节点）都会成环让内核报错或连接死循环。
+  // 沿 dialer 链能走回自己的节点，删掉它的 dialer-proxy 直连本身
+  {
+    const adjacency = new Map();
+    for (const n of nodes) if (n["dialer-proxy"]) adjacency.set(n.name, [n["dialer-proxy"]]);
+    for (const g of extraGroups) adjacency.set(g.name, g.proxies);
+    adjacency.set("国内流量", byRegion.get(CN_REGION) || []);
+    for (const n of nodes) {
+      if (!n["dialer-proxy"]) continue;
+      const seen = new Set(), stack = [n["dialer-proxy"]];
+      let cyclic = false;
+      while (stack.length) {
+        const cur = stack.pop();
+        if (cur === n.name) { cyclic = true; break; }
+        if (seen.has(cur)) continue;
+        seen.add(cur);
+        for (const nxt of adjacency.get(cur) || []) stack.push(nxt);
+      }
+      if (cyclic) delete n["dialer-proxy"];
+    }
   }
   const REGION_PREF = [HK, TW, JP, SG, US, KR, GB, DE, "🇫🇷 法国", "🇨🇦 加拿大", "🇦🇺 澳大利亚"];
   const rank = r => { const i = REGION_PREF.indexOf(r);
@@ -756,7 +1008,7 @@ function main(params) {
     if (!fb) return { groups: [pool], def: poolName, fbName: null };
     const wrap = { name: `${name}·最快`, type: "fallback", proxies: [poolName, fb.name],
       hidden: true, url: test, interval: 300, lazy: true,
-      timeout: 5000, "max-failed-times": 3, "expected-status": "200-503" };
+      timeout: 5000, "max-failed-times": 3, "expected-status": expectedStatus(test) };
     return { groups: [pool, fb, wrap], def: wrap.name, fbName: fb.name };
   };
   const groups = [...extraGroups];
@@ -819,166 +1071,9 @@ function main(params) {
   // 若 GLOBAL 里留着静态等选项，历史选中残留会让出口显示与主代理不符。
   groups.push(selectGroup("GLOBAL", ["主代理"], ICONS.proxy, TEST_URL, true));
 
-  // ---------- 规则编译 ----------
-  const rules = [
-    "RULE-SET,private-site,DIRECT",
-    "RULE-SET,private-ip,DIRECT,no-resolve",
-    // Telegram DC 裸 IP 前置（MTProto 上传/下载/通话不带域名）
-    "IP-CIDR,149.154.160.0/20,Telegram,no-resolve",
-    "IP-CIDR,91.108.4.0/22,Telegram,no-resolve",
-    "IP-CIDR,91.108.8.0/21,Telegram,no-resolve",
-    "IP-CIDR,91.108.16.0/21,Telegram,no-resolve",
-    "IP-CIDR,91.108.56.0/22,Telegram,no-resolve",
-    "IP-CIDR,95.161.64.0/20,Telegram,no-resolve",
-    "IP-CIDR,185.76.151.0/24,Telegram,no-resolve",
-    "IP-CIDR,91.105.192.0/23,Telegram,no-resolve",
-    "IP-CIDR6,2001:67c:4e8::/48,Telegram,no-resolve",
-    "IP-CIDR6,2001:b28:f23c::/47,Telegram,no-resolve",
-    "IP-CIDR6,2001:b28:f23f::/48,Telegram,no-resolve",
-    "IP-CIDR6,2a0a:f280::/32,Telegram,no-resolve",
-    "DOMAIN-SUFFIX,push.apple.com,DIRECT",
-    "DOMAIN,captive.apple.com,DIRECT",
-    "DOMAIN-SUFFIX,msftconnecttest.com,DIRECT",
-    "DOMAIN-SUFFIX,msftncsi.com,DIRECT",
-    "DST-PORT,123,DIRECT",
-    // HentaiPark 聚合多站点，域名五花八门易被 ads/cn 规则截胡，
-    // 进程规则前置整应用走 E-Hentai 组（默认最快，容灾兜底）
-    "PROCESS-NAME,com.hentaipark.hentai_park,E-Hentai",
-    // 进程规则在安卓 TUN 下不一定命中，源站+CDN 域名规则作主力兜底，
-    // 排在 ads/cn 之前防截胡（清单见 rules/hentaipark.list）
-    "RULE-SET,own-hentaipark,E-Hentai",
-    "RULE-SET,own-finance,国内流量",
-    // IP 检测走主代理（仪表盘出口显示跟主代理一致）
-    "RULE-SET,own-ip-check,主代理",
-    "RULE-SET,ads,REJECT",
-    // apple-cn / microsoft-cn / games-cn / games-download-cn 必须排在
-    // 对应的 apple-site / microsoft-site / steam-site 及宽泛显式域名之前，
-    // 否则国区 CDN 与 Steam 游戏下载会被整片截到代理组。
-    "RULE-SET,apple-cn,国内流量",
-    "RULE-SET,microsoft-cn,国内流量",
-    "RULE-SET,games-cn,国内流量",
-    "RULE-SET,games-download-cn,国内流量"
-  ];
-  // ★ 顺序关键：显式域名 + 各服务 site 规则集必须在 geolocation-cn / cn-site 之前。
-  // cn-site(geosite/cn.mrs) 收着 google.cn、apple.com.cn、microsoft.com(CN) 等
-  // 「海外服务在国内的站点」，一旦排在这些显式规则前面，会把它们整片截到
-  // 「国内流量」组，服务分流规则形同虚设。
-  // 相对次序保持：AI → YouTube → 谷歌 → 其余服务（Gemini/YouTube 子域不被
-  // google.com 这类宽泛规则抢走）。
-  const AI_GROUPS = ["ChatGPT", "Claude", "Gemini", "Grok", "Copilot", "Perplexity", "Muse", "AI"];
-  const explicitOrder = [...AI_GROUPS, "YouTube", "谷歌", ...SERVICES.map(s => s[0]).filter(n => ![...AI_GROUPS,"YouTube","谷歌"].includes(n))];
-  for (const name of explicitOrder)
-    rules.push(`RULE-SET,own-${OWN_SETS[name]},${name}`);
-  // site 规则集同显式域名次序：google-site 含 youtube 域名，必须排在 youtube-site 之后
-  for (const name of explicitOrder) {
-    const svc = SERVICES.find(x => x[0] === name);
-    if (svc && svc[4]) rules.push(`RULE-SET,${svc[4]},${name}`);
-  }
-  rules.push(
-    "DOMAIN-SUFFIX,cn,国内流量",
-    "RULE-SET,geolocation-cn,国内流量",
-    "RULE-SET,cn-site,国内流量"
-  );
-  for (const [, , , , , ipSet] of SERVICES) {
-    if (ipSet) rules.push(`RULE-SET,${ipSet},${SERVICES.find(s => s[5] === ipSet)[0]},no-resolve`);
-  }
-  rules.push("RULE-SET,cn-ip,国内流量,no-resolve");
-  // 进程规则最后（MATCH 前）：只有域名/IP 都没命中的连接才查进程
-  for (const [pkg, grp] of PROCESS_RULES) rules.push(`PROCESS-NAME,${pkg},${grp}`);
-  // NETWORK,UDP,REJECT 是终止型（无目标组）规则，必须排在 MATCH 之前，
-  // 否则永远轮不到它。注意：这条会拦掉一切未被上面的规则命中的 UDP 流量。
-  rules.push("MATCH,兜底");
-
-  const providers = {
-    "private-site": ruleSet("geosite/private.mrs", "domain"),
-    "private-ip": ruleSet("geoip/private.mrs", "ipcidr"),
-    "ads": ruleSet("geosite/category-ads-all.mrs", "domain"),
-    "geolocation-cn": ruleSet("geosite/geolocation-cn.mrs", "domain"),
-    "cn-site": ruleSet("geosite/cn.mrs", "domain"),
-    "apple-cn": ruleSet("geosite/apple@cn.mrs", "domain"),
-    "microsoft-cn": ruleSet("geosite/microsoft@cn.mrs", "domain"),
-    "games-cn": ruleSet("geosite/category-games@cn.mrs", "domain"),
-    "games-download-cn": ruleSet("geosite/category-game-platforms-download@cn.mrs", "domain"),
-    "cn-ip": ruleSet("geoip/cn.mrs", "ipcidr"),
-  };
-  const SITE_PATHS = { "ai-site":"geosite/category-ai-!cn.mrs", "youtube-site":"geosite/youtube.mrs",
-    "netflix-site":"geosite/netflix.mrs", "tiktok-site":"geosite/tiktok.mrs",
-    "spotify-site":"geosite/spotify.mrs", "telegram-site":"geosite/telegram.mrs",
-    "facebook-site":"geosite/facebook.mrs", "twitter-site":"geosite/twitter.mrs",
-    "discord-site":"geosite/discord.mrs", "github-site":"geosite/github.mrs",
-    "microsoft-site":"geosite/microsoft.mrs", "apple-site":"geosite/apple.mrs",
-    "steam-site":"geosite/steam.mrs", "google-site":"geosite/google.mrs" };
-  const IP_PATHS = { "telegram-ip":"geoip/telegram.mrs", "facebook-ip":"geoip/facebook.mrs",
-    "twitter-ip":"geoip/twitter.mrs", "netflix-ip":"geoip/netflix.mrs", "google-ip":"geoip/google.mrs" };
-  for (const slug of Object.values(OWN_SETS)) providers[`own-${slug}`] = ownSet(slug);
-  providers["own-finance"] = ownSet("finance");
-  providers["own-ip-check"] = ownSet("ip-check");
-  providers["own-hentaipark"] = ownSet("hentaipark");
-  for (const [k, p] of Object.entries(SITE_PATHS)) providers[k] = ruleSet(p, "domain");
-  for (const [k, p] of Object.entries(IP_PATHS)) providers[k] = ruleSet(p, "ipcidr");
-
-  const out = {
-    mode: "rule",
-    "log-level": "warning",
-    ipv6: true,
-    "unified-delay": true,
-    "tcp-concurrent": true,
-    "keep-alive-interval": 45, "keep-alive-idle": 45,
-    "find-process-mode": "strict",
-    profile: { "store-selected": true, "store-fake-ip": true },
-    ntp: { enable: true, "write-to-system": false, server: "ntp.aliyun.com", port: 123, interval: 360 },
-    hosts: {
-      "services.googleapis.cn": "services.googleapis.com",
-      "dns.google": ["8.8.8.8", "8.8.4.4"],
-      "cloudflare-dns.com": ["1.1.1.1", "1.0.0.1"],
-      "doh.pub": ["1.12.12.12", "120.53.53.53"],
-      "dns.alidns.com": ["223.5.5.5", "223.6.6.6"],
-      "+.mcdn.bilivideo.com": ["0.0.0.0"],
-      "+.mcdn.bilivideo.cn": ["0.0.0.0"],
-      "+.edge.mountaintoys.cn": ["0.0.0.0"],
-      "+.h2.smtcdns.net": ["0.0.0.0"]
-    },
-    proxies: nodes,
-    "proxy-groups": groups,
-    "rule-providers": providers,
-    rules,
-    dns: {
-      enable: true, ipv6: true, "enhanced-mode": "fake-ip",
-      "cache-algorithm": "arc", "use-hosts": true, "use-system-hosts": true,
-      "respect-rules": false, "prefer-h3": false,
-      "fake-ip-range": "198.18.0.1/15", "fake-ip-range6": "2001:2::1/48",
-      "fake-ip-filter": ["rule-set:cn-site", "rule-set:private-site",
-        "+.mtalk.google.com", "+.fcm.googleapis.com", "*.lan", "*.local", "+.home.arpa",
-        "+.in-addr.arpa", "+.ip6.arpa", "+.msftconnecttest.com", "+.msftncsi.com",
-        "captive.apple.com", "+.ntp.org", "time.apple.com", "time.windows.com",
-        "localhost.ptlogin2.qq.com", "+.stun.*.*", "+.stun.*.*.*",
-        "+.srv.nintendo.net", "+.stun.playstation.net", "+.battlenet.com.cn",
-        "rule-set:own-finance"],
-      "default-nameserver": ["223.5.5.5", "119.29.29.29"],
-      // 海外解析走 DoH 经主代理（TCP，可靠；明文 UDP 经代理常被节点拒/超时）
-      nameserver: ["https://1.1.1.1/dns-query#主代理", "https://8.8.8.8/dns-query#主代理"],
-      // 纯 IP 的 nameserver 不需要 #策略后缀（# 只对 DoH/DoT 这类 URL 有意义），
-      // 而且这两个键本身固定走直连；去掉可避免部分内核把它当 URL 解析报错
-      "proxy-server-nameserver": ["223.5.5.5", "119.29.29.29"],
-      "direct-nameserver": ["223.5.5.5", "119.29.29.29"],
-      "direct-nameserver-follow-policy": true,
-      "nameserver-policy": {
-        "rule-set:cn-site": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
-        "+.cn": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
-        "rule-set:own-finance": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"],
-        "+.mtalk.google.com": ["https://8.8.8.8/dns-query#谷歌", "https://1.1.1.1/dns-query#谷歌"],
-        "+.fcm.googleapis.com": ["https://8.8.8.8/dns-query#谷歌", "https://1.1.1.1/dns-query#谷歌"],
-        "rule-set:private-site": ["system"]
-      }
-    }
-    // 不开 sniffer：fake-ip 已知域名，嗅探只加延迟；纯 IP 靠 IP 集+进程规则
-  };
-  if (CORE === "concord") {
-    // Concord/FlClash TUN：BBR 拥塞控制（高延迟上传吞吐），其余交给客户端
-    out.tun = { enable: true, "auto-route": true, "strict-route": true,
-      "auto-detect-interface": true, "congestion-controller": "bbr",
-      "dns-hijack": ["any:53", "tcp://any:53"] };
-  }
+  const rules = buildRules();
+  const providers = buildProviders();
+  const out = baseOut(groups, nodes, providers, rules);
   // 保留订阅私有节点 DNS/hosts（只保留与节点域名匹配的条目）
   const origDns = (params && params.dns) || {};
   const nodeServers = nodes.map(n => n.server.toLowerCase())
