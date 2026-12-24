@@ -680,7 +680,7 @@ function regionFallback(name, pref, regionNames, test) {
   // 容灾直接测地区自动池，不经地区 select 外壳：地区组里手动钉的节点死了，
   // 不会让整个地区被误判不通而跳走；容灾出口也始终是该地区自动选优结果
   return { name: `${name}·地区容灾`, type: "fallback", proxies: ordered.map(r => `${r}·自动`),
-    hidden: true, url: test, interval: 300, lazy: true, // lazy：组被使用时才测活，16 个容灾组不常驻刷测活流量
+    hidden: true, url: test, interval: 600, lazy: true, // lazy：组被使用时才测活；容灾是兜底，600s 测活减半开销（最快池保持 300s）
     timeout: 5000, "max-failed-times": 3, "expected-status": expectedStatus(test) };
 }
 const selectGroup = (name, members, ic, test, hidden) => {
@@ -1066,12 +1066,15 @@ function main(params) {
     const def = pref.find(r => regionNames.includes(r));
     const fast = AI_GROUP_SET.has(name) ? null : makeFastest(name, pref, test);
     if (fast) groups.push(...fast.groups);
-    // AI 组不放自动选择/家宽/低高倍率/静态：AI 出口地区敏感，
-    // 残留选中这些跨地区池会让 AI 出口漂移，与「AI 不容灾」初衷矛盾
-    const members = def
-      ? [def, "主代理", ...foreignRegions.filter(r => r !== def),
-         ...(AI_GROUP_SET.has(name) ? [] : poolOptions)]
-      : appMembers;
+    // AI 组不放主代理/自动选择/家宽/低高倍率/静态：AI 出口地区敏感，
+    // 主代理默认最快池、出口随最快节点漂移，残留选中会让 AI 出口漂移，
+    // 与「AI 不容灾、默认美国手动」初衷矛盾；AI 只留地区组手动选。
+    // 无偏好地区时 AI 仍只留境外地区组（无境外地区才退回主代理防空组）
+    const members = AI_GROUP_SET.has(name)
+      ? (def ? [def, ...foreignRegions.filter(r => r !== def)]
+             : (foreignRegions.length ? foreignRegions : ["主代理"]))
+      : (def ? [def, "主代理", ...foreignRegions.filter(r => r !== def), ...poolOptions]
+             : appMembers);
     groups.push(selectGroup(name, fast ? [fast.def, ...(fast.fbName ? [fast.fbName] : []), ...members] : members, ic, test));
   }
   if (lowNodes.length) groups.push(selectGroup("低倍率节点", ["低倍率自动", ...lowNodes], ICONS.low, TEST_URL));
