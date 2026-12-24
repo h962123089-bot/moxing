@@ -34,6 +34,7 @@
 | netflix.list | Netflix | Netflix |
 | tiktok.list | TikTok | TikTok |
 | spotify.list | Spotify | Spotify |
+| emby.list | Emby 官网/Connect（机场 Emby 服务器域名不可预知，主要靠进程规则） | Emby |
 | e-hentai.list | E-Hentai | E-Hentai |
 | hentaipark.list | HentaiPark 内置源站+CDN 域名（132 条） | E-Hentai |
 | meta.list | Facebook / Instagram / WhatsApp / Threads | Meta |
