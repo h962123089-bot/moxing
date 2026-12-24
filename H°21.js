@@ -416,6 +416,7 @@ const SERVICES = [
   ["Steam", ICONS.steam, "https://store.steampowered.com/", PREF.jk, "steam-site", null],
   ["PayPal", ICONS.paypal, "https://www.paypal.com/", [US, SG, JP], null, null]
 ];
+const SVC_BY_NAME = new Map(SERVICES.map(x => [x[0], x]));
 const RULE_BASE = "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo";
 const mkSet = (behavior, format, url, path) => ({ type: "http", behavior, format, url, path,
   interval: 86400, "etag-support": true, proxy: "DIRECT" });
@@ -430,7 +431,12 @@ for (const n of "ChatGPT Claude Gemini Grok Copilot Perplexity Muse AI YouTube �
 const ownSet = slug =>
   mkSet("domain", "text", `${OWN_BASE}/${slug}.list`, `./ruleset/own-${slug}.list`);
 
+const RESERVED_BASE = new Set([..."DIRECT REJECT REJECT-DROP GLOBAL PASS COMPATIBLE 主代理 静态 国内流量 兜底 自动选择 家宽节点 家宽自动 低倍率节点 高倍率节点 低倍率自动 高倍率自动".split(" "),
+  OTHER_REGION, ...SERVICES.map(x => x[0]), ...REGIONS.map(r => r[0])]);
+const SCRIPT_GROUPS_BASE = ["主代理", "静态", "国内流量", "兜底", "自动选择", "GLOBAL", ...SERVICES.map(x => x[0])];
 // ---------- 节点管线 ----------
+const CRED_FIELDS = "username password uuid psk auth-str private-key public-key pre-shared-key token".split(" ");
+const NODE_DELETE_FIELDS = "tun external-ui external-ui-url mixed-port external-controller".split(" ");
 const BOOL_FIELDS = new Set("udp tls skip-cert-verify tfo mptcp udp-over-tcp fast-open reuse insecure disable-sni reduce-rtt".split(" "));
 const NUM_FIELDS = new Set("port alterId routing-mark heartbeat-interval mtu up down hop-interval recv-window send-window".split(" "));
 function normalizeNode(raw) {
@@ -448,7 +454,7 @@ function normalizeNode(raw) {
     }
   };
   walk(node);
-  for (const f of "username password uuid psk auth-str private-key public-key pre-shared-key token".split(" "))
+  for (const f of CRED_FIELDS)
     if (node[f] !== undefined && node[f] !== null && typeof node[f] !== "string") node[f] = String(node[f]);
   if (node.auth_str !== undefined && node["auth-str"] === undefined) node["auth-str"] = node.auth_str;
   delete node.auth_str;
@@ -463,7 +469,7 @@ function normalizeNode(raw) {
     const pm = String(node.ports).match(/\d+/);
     if (pm) node.port = Number(pm[0]);
   }
-  for (const f of "tun external-ui external-ui-url mixed-port external-controller".split(" ")) delete node[f];
+  for (const f of NODE_DELETE_FIELDS) delete node[f];
   return node;
 }
 const REQUIRED = {
@@ -473,11 +479,13 @@ const REQUIRED = {
   anytls: ["password"], snell: ["psk"], mieru: ["username", "password"],
   wireguard: ["private-key"], ssh: ["username"] // ssh 另需 password 或 private-key，下方单独校验
 };
+const KNOWN_TYPES = new Set("ss ssr vmess vless trojan hysteria hysteria2 tuic anytls snell mieru wireguard ssh socks5 http".split(" "));
+const UDP_TYPES = new Set("hysteria hysteria2 tuic wireguard anytls vless vmess trojan".split(" "));
 const hasVal = v => v !== undefined && v !== null && String(v).trim() !== "";
 function isUsableNode(n) {
   if (!n.name || !n.type) return false;
   // 未知协议类型直接过滤：内核不认识的类型可能让整份配置被拒（Concord 严格校验）
-  if (!"ss ssr vmess vless trojan hysteria hysteria2 tuic anytls snell mieru wireguard ssh socks5 http".split(" ").includes(n.type)) return false;
+  if (!KNOWN_TYPES.has(n.type)) return false;
   if (!n.server || JUNK_SERVERS.includes(n.server.toLowerCase())) return false;
   if (!Number.isInteger(n.port) || n.port < 1 || n.port > 65535) return false;
   if (!/[0-9A-Za-z\u4e00-\u9fff]/.test(n.name)) return false;
@@ -506,7 +514,7 @@ function isUsableNode(n) {
 function udpScore(n) {
   if (n.udp === false || n.type === "http") return 0;
   if (n.udp === true) return 2;
-  if ("hysteria hysteria2 tuic wireguard anytls vless vmess trojan".split(" ").includes(n.type)) return 2;
+  if (UDP_TYPES.has(n.type)) return 2;
   return 1; // ss/socks5/snell 等未标注：可能支持，不误杀
 }
 const canonical = v => Array.isArray(v) ? v.map(canonical)
@@ -525,13 +533,15 @@ for (const [label, ...words] of REGIONS) {
   add(labelName.toLowerCase(), labelName.length, labelName[0].toLowerCase());
   for (const w of words) {
     if (/^[A-Z]{2,3}$/.test(w)) { if (!CODE_TO_REGION.has(w)) CODE_TO_REGION.set(w, label); }
-    else if (/^[\x00-\x7F]+$/.test(w)) {
-      const esc = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      add(new RegExp(`(?<![A-Za-z])${esc}(?![A-Za-z])`, "i"), w.length, w[0].toLowerCase());
-    } else add(w.toLowerCase(), w.length, w[0].toLowerCase());
+    // ASCII 别名先存原文（\x00 前缀标记），正则首次命中时才编译并缓存回桶，
+    // 加载脚本时不预编译上千条别名正则
+    else if (/^[\x00-\x7F]+$/.test(w)) add("\x00" + w, w.length, w[0].toLowerCase());
+    else add(w.toLowerCase(), w.length, w[0].toLowerCase());
   }
 }
 for (const b of BUCKETS.values()) b.sort((a, c) => c[2] - a[2]);
+const AMBIGUOUS_CODES = new Set("NF AI CF WS SS TLS".split(" "));
+const COMMON_WORDS = new Set("in us it be at is am do me so to no or an as by go he if my of oh on up we".split(" "));
 const regionCache = new Map();
 function regionOf(name) {
   if (regionCache.has(name)) return regionCache.get(name);
@@ -550,7 +560,6 @@ function regionOf(name) {
     if (hit && (!flagHit || m.index < flagHit[0])) flagHit = [m.index, hit];
   }
   // NF/AI/CF/WS/SS/TLS 多是服务/协议缩写而非地区代码，识别时跳过
-  const AMBIGUOUS_CODES = new Set("NF AI CF WS SS TLS".split(" "));
   let codeHit = null;
   for (const m of name.matchAll(/(?<![A-Za-z])([A-Za-z]{2,3})(?![A-Za-z])/g)) {
     if (AMBIGUOUS_CODES.has(m[1].toUpperCase())) continue;
@@ -558,8 +567,7 @@ function regionOf(name) {
     if (!hit) continue;
     if (m[1] !== m[1].toUpperCase()) {
       const before = name[m.index - 1] || "", after = name[m.index + m[1].length] || "";
-      const common = "in us it be at is am do me so to no or an as by go he if my of oh on up we".split(" ");
-      if (common.includes(m[1].toLowerCase()) && !/[-_/|[\]()（）·:]/.test(before) && !/[-_/|[\]()（）·:0-9]/.test(after)) continue;
+      if (COMMON_WORDS.has(m[1].toLowerCase()) && !/[-_/|[\]()（）·:]/.test(before) && !/[-_/|[\]()（）·:0-9]/.test(after)) continue;
     }
     if (m[1].toUpperCase() === "CN" && /[0-9]/.test(name[m.index + m[1].length] || "")) continue;
     if (!codeHit) codeHit = hit;
@@ -567,18 +575,28 @@ function regionOf(name) {
   const candidates = [];
   for (const ch of new Set(lower)) { const b = BUCKETS.get(ch); if (b) candidates.push(...b); }
   candidates.sort((a, c) => c[2] - a[2]);
-  const wordHits = [];
-  for (const [matcher, label] of candidates) {
-    if (wordHits.includes(label)) continue;
-    if (matcher instanceof RegExp ? matcher.test(name) : lower.includes(matcher)) wordHits.push(label);
+  // 只需最长命中与最长非大陆命中：首命中非大陆直接定案，首命中大陆则
+  // 继续找第一个非大陆命中即停，不再全扫候选（结果与全扫一致）
+  let wordHit = null, nonCnHit = null;
+  for (const entry of candidates) {
+    const label = entry[1];
+    if (label === wordHit || label === nonCnHit) continue;
+    let matcher = entry[0], hit;
+    if (typeof matcher === "string" && matcher.charCodeAt(0) === 0) {
+      const esc = matcher.slice(1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      matcher = entry[0] = new RegExp(`(?<![A-Za-z])${esc}(?![A-Za-z])`, "i");
+    }
+    hit = matcher instanceof RegExp ? matcher.test(name) : lower.includes(matcher);
+    if (!hit) continue;
+    if (!wordHit) wordHit = label;
+    if (label !== CN_REGION) { nonCnHit = label; break; }
   }
-  const wordHit = wordHits[0] || null;
   let result;
   if (name.includes("回国")) {
     result = CN_REGION; // 回国节点落地在国内，名字里的境外地名是出发地
   } else if (wordHit === CN_REGION) {
     // 中转命名「广州-日本」：大陆地名是入口，有境外地名/国旗/代码时落地取境外
-    result = wordHits.find(r => r !== CN_REGION)
+    result = nonCnHit
       || (flagHit && flagHit[1] !== CN_REGION ? flagHit[1] : null)
       || (codeHit && codeHit !== CN_REGION ? codeHit : null)
       || CN_REGION;
@@ -695,7 +713,7 @@ for (const name of explicitOrder)
   rules.push(`RULE-SET,own-${OWN_SETS[name]},${name}`);
 // site 规则集同显式域名次序：google-site 含 youtube 域名，必须排在 youtube-site 之后
 for (const name of explicitOrder) {
-  const svc = SERVICES.find(x => x[0] === name);
+  const svc = SVC_BY_NAME.get(name);
   if (svc && svc[4]) rules.push(`RULE-SET,${svc[4]},${name}`);
 }
 rules.push(
@@ -831,17 +849,18 @@ function main(params) {
     if (providerNames.length) return providerMain(pp, providerNames);
     throw new Error("H°21: 订阅里没有可用节点（需要平铺 proxies 或 proxy-providers 格式）");
   }
-  const RESERVED = new Set([..."DIRECT REJECT REJECT-DROP GLOBAL PASS COMPATIBLE 主代理 静态 国内流量 兜底 自动选择 家宽节点 家宽自动 低倍率节点 高倍率节点 低倍率自动 高倍率自动".split(" "),
-    OTHER_REGION, ...SERVICES.map(s => s[0]), ...REGIONS.map(r => r[0])]);
+  const RESERVED = RESERVED_BASE;
   const nodes = [], meta = new Map(), seenExact = new Set(), usedNames = new Set(), rename = new Map();
   for (const raw of params.proxies) {
     if (!raw || typeof raw !== "object") continue;
     const node = normalizeNode(raw);
     if (!isUsableNode(node)) continue;
     // 去重不看 name，但地区/倍率/家宽属性不同不算重复
+    const region = regionOf(node.name), mult = multiplierOf(node.name),
+      residential = isResidentialName(node.name);
     const { name: _nm, ...nodeKey } = node;
-    const exact = JSON.stringify(canonical(nodeKey)) + "|" + regionOf(node.name)
-      + "|" + multiplierOf(node.name) + "|" + isResidentialName(node.name);
+    const exact = JSON.stringify(canonical(nodeKey)) + "|" + region
+      + "|" + mult + "|" + residential;
     if (seenExact.has(exact)) continue;
     seenExact.add(exact);
     const origName = node.name;
@@ -851,11 +870,14 @@ function main(params) {
     usedNames.add(name); node.name = name;
     if (!rename.has(origName)) rename.set(origName, name);
     nodes.push(node);
-    meta.set(name, { region: regionOf(name), mult: multiplierOf(name),
-      residential: isResidentialName(name), udp: udpScore(node) });
+    // 未改名复用已算元数据；改名后重算（后缀理论上不影响识别，保持原语义）
+    meta.set(name, name === origName
+      ? { region, mult, residential, udp: udpScore(node) }
+      : { region: regionOf(name), mult: multiplierOf(name),
+          residential: isResidentialName(name), udp: udpScore(node) });
   }
   if (!nodes.length) throw new Error("H°21: 过滤后没有可用节点");
-  const scriptGroups = new Set([..."主代理 静态 国内流量 兜底 自动选择 GLOBAL".split(" "), ...SERVICES.map(x => x[0])]);
+  const scriptGroups = new Set(SCRIPT_GROUPS_BASE);
   for (const n of nodes) { const m = meta.get(n.name);
     if (m.mult < 1 || (/低倍/.test(n.name) && m.mult <= 1)) { scriptGroups.add("低倍率节点"); scriptGroups.add("低倍率自动"); }
     if (m.mult > 1 || (/高倍/.test(n.name) && m.mult >= 1)) { scriptGroups.add("高倍率节点"); scriptGroups.add("高倍率自动"); }
@@ -939,12 +961,12 @@ function main(params) {
   // （按服务测速实测可达），与通用「自动选择」排除港澳台不同。
   const foreignNodes = names.filter(n => ![CN_REGION, OTHER_REGION].includes(meta.get(n).region));
   const fastestNodes = poolMembers(foreignNodes.length ? foreignNodes : names);
+  const PREF_LIMITED = new Set("谷歌 PayPal Steam Apple Microsoft Meta X Discord Emby".split(" "));
   const makeFastest = (name, pref, test) => {
     const poolName = `${name}·最快池`;
     // 账号/支付类最快池只在偏好地区内选（防出口漂移触发风控），
     // 无偏好节点回退全地区；视频类不限制
-    const PREF_LIMITED = "谷歌 PayPal Steam Apple Microsoft Meta X Discord Emby".split(" ");
-    const prefNodes = PREF_LIMITED.includes(name)
+    const prefNodes = PREF_LIMITED.has(name)
       ? poolMembers(foreignNodes.filter(n => pref.includes(meta.get(n).region))) : [];
     // Emby 回退先排除日本（服务器屏蔽），只有日本才用日本
     const nonJpNodes = name === "Emby"
@@ -957,7 +979,8 @@ function main(params) {
     if (!fb) return { groups: [pool], def: poolName, fbName: null };
     const wrap = { name: `${name}·最快`, type: "fallback", proxies: [poolName, fb.name],
       hidden: true, url: test, interval: 600, lazy: true,
-      // 包装层连续失败 5 次才切容灾，偶发失败先由池内换节点
+      // max-failed-times：拨号连续失败 5 次触发强制测活，测活判死才切容灾；
+      // 偶发失败先由池内换节点，不急于整组切地区
       timeout: 5000, "max-failed-times": 5, "expected-status": expectedStatus(test) };
     return { groups: [pool, fb, wrap], def: wrap.name, fbName: fb.name };
   };
