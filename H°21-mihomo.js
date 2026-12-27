@@ -1,7 +1,8 @@
 // H°21 — mihomo 内核订阅覆写脚本
 // 分组：主代理/静态/国内流量 + 各服务组/AI 子组/兜底，低倍率/高倍率/家宽有节点才显示。
-// 非 AI 组默认最快、几乎全不行才切地区容灾；谷歌默认地区容灾（日→新→韩→美，
-// 防出口漂移断商店下载，最快保留第二项）；AI 默认美国手动。国内流量默认直连。
+// 非 AI 组默认最快、几乎全不行才切地区容灾；谷歌与账号/支付类（PayPal/Steam/
+// Apple/Microsoft/Meta/X/Discord）默认地区容灾锁定地区、地区内最快（防出口漂移
+// 触发风控/断商店下载，最快保留第二项）；AI 默认美国手动。国内流量默认直连。
 // 垃圾过滤、247 地区识别、银行直连、TG 裸 IP 前置。用法：填脚本链接刷新订阅。
 // 内核要求 mihomo v1.19+（rule-set: 语法/empty-fallback/direct-nameserver/mrs），
 // 加载报解析错误优先怀疑 rule-set: 语法。
@@ -960,6 +961,7 @@ function main(params) {
   const foreignNodes = names.filter(n => ![CN_REGION, OTHER_REGION].includes(meta.get(n).region));
   const fastestNodes = poolMembers(foreignNodes.length ? foreignNodes : names);
   const PREF_LIMITED = new Set("谷歌 PayPal Steam Apple Microsoft Meta X Discord Emby TikTok".split(" "));
+  const REGION_LOCKED = new Set("谷歌 PayPal Steam Apple Microsoft Meta X Discord".split(" ")); // 默认地区容灾组
   const makeFastest = (name, pref, test) => {
     const poolName = `${name}·最快池`;
     // 账号/支付类最快池只在偏好地区内选（防出口漂移触发风控），
@@ -987,7 +989,7 @@ function main(params) {
   // 地区组：select 外壳（可手动钉节点），第一项自动池（url-test）
   for (const r of regionNames) {
     const all = byRegion.get(r), autoName = `${r}·自动`;
-    groups.push(autoPool(autoName, poolMembers(all), true, { interval: 600 })); // 地区池 600s（smart 从真实连接学习，测活减半）
+    groups.push(autoPool(autoName, poolMembers(all), true, { interval: 600, tolerance: 30 })); // 地区池 600s+容差30：地区内灵敏换最快节点（地区已锁定，换节点不漂移地区）
     groups.push(selectGroup(r, [autoName, ...all], ICONS.proxy, TEST_URL, true));
   }
   const lowNodes = names.filter(n => meta.get(n).mult < 1 || (/低倍/.test(n) && meta.get(n).mult <= 1));
@@ -1029,9 +1031,10 @@ function main(params) {
              : (foreignRegions.length ? foreignRegions : ["主代理"]))
       : (def ? [def, "主代理", ...foreignRegions.filter(r => r !== def), ...poolOptions]
              : appMembers);
-    // 谷歌默认地区容灾、最快第二（实测漂移断商店下载）；无容灾组退回最快
+    // 谷歌+账号/支付类默认地区容灾锁定地区、地区内最快，最快第二
+    // （跨地区最快池出口漂移触发风控/断商店下载）；无容灾组退回最快
     const fastMembers = !fast ? members
-      : (name === "谷歌" && fast.fbName)
+      : (REGION_LOCKED.has(name) && fast.fbName)
         ? [fast.fbName, fast.def, ...members]
         : [fast.def, ...(fast.fbName ? [fast.fbName] : []), ...members];
     groups.push(selectGroup(name, fastMembers, ic, test));
