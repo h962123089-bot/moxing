@@ -2,7 +2,7 @@
 // 分组：主代理/静态/国内流量 + 各服务组/AI 子组/兜底，低倍率/高倍率/家宽有节点才显示。
 // 非 AI 组默认最快、几乎全不行才切地区容灾；谷歌与账号/支付类（PayPal/Steam/
 // Apple/Microsoft/Meta/X/Discord）默认地区容灾锁定地区、地区内最快（防出口漂移
-// 触发风控/断商店下载，最快保留第二项）；AI 默认美国手动。国内流量默认直连。
+// 触发风控/断商店下载，不设最快选项）；AI 默认美国手动。国内流量默认直连。
 // 垃圾过滤、247 地区识别、银行直连、TG 裸 IP 前置。用法：填脚本链接刷新订阅。
 // 内核要求 mihomo v1.19+（rule-set: 语法/empty-fallback/direct-nameserver/mrs），
 // 加载报解析错误优先怀疑 rule-set: 语法。
@@ -960,12 +960,17 @@ function main(params) {
   // （按服务测速实测可达），与通用「自动选择」排除港澳台不同。
   const foreignNodes = names.filter(n => ![CN_REGION, OTHER_REGION].includes(meta.get(n).region));
   const fastestNodes = poolMembers(foreignNodes.length ? foreignNodes : names);
-  const PREF_LIMITED = new Set("谷歌 PayPal Steam Apple Microsoft Meta X Discord Emby TikTok".split(" "));
-  const REGION_LOCKED = new Set("谷歌 PayPal Steam Apple Microsoft Meta X Discord".split(" ")); // 默认地区容灾组
+  const PREF_LIMITED = new Set("Emby TikTok".split(" ")); // 最快池限定偏好地区（锁定组无最快池）
+  const REGION_LOCKED = new Set("谷歌 PayPal Steam Apple Microsoft Meta X Discord".split(" ")); // 地区锁定组：只有地区容灾、无最快选项，历史选中最快自动失效落容灾
   const makeFastest = (name, pref, test) => {
+    if (REGION_LOCKED.has(name)) { // 锁定组不生成最快池/包装，只留地区容灾
+      const fb = regionFallback(name, pref, regionNames, test, false);
+      return fb ? { groups: [fb], def: fb.name, fbName: fb.name }
+                : { groups: [], def: null, fbName: null };
+    }
     const poolName = `${name}·最快池`;
-    // 账号/支付类最快池只在偏好地区内选（防出口漂移触发风控），
-    // TikTok 同理（香港 IP 被屏蔽，港节点延迟最低最易被选中）；
+    // Emby/TikTok 最快池只在偏好地区内选（TikTok 香港 IP 被屏蔽，
+    // 港节点延迟最低最易被选中）；
     // 无偏好节点回退全地区；其余视频类不限制
     const prefNodes = PREF_LIMITED.has(name)
       ? poolMembers(foreignNodes.filter(n => pref.includes(meta.get(n).region))) : [];
@@ -1031,11 +1036,11 @@ function main(params) {
              : (foreignRegions.length ? foreignRegions : ["主代理"]))
       : (def ? [def, "主代理", ...foreignRegions.filter(r => r !== def), ...poolOptions]
              : appMembers);
-    // 谷歌+账号/支付类默认地区容灾锁定地区、地区内最快，最快第二
-    // （跨地区最快池出口漂移触发风控/断商店下载）；无容灾组退回最快
-    const fastMembers = !fast ? members
-      : (REGION_LOCKED.has(name) && fast.fbName)
-        ? [fast.fbName, fast.def, ...members]
+    // 谷歌+账号/支付类地区锁定：第一项地区容灾、无最快选项
+    // （跨地区最快池出口漂移触发风控/断商店下载）；无容灾组退回地区成员
+    const fastMembers = !fast || !fast.def ? members
+      : REGION_LOCKED.has(name)
+        ? [fast.fbName, ...members]
         : [fast.def, ...(fast.fbName ? [fast.fbName] : []), ...members];
     groups.push(selectGroup(name, fastMembers, ic, test));
   }
