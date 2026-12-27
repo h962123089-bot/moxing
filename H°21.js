@@ -961,11 +961,12 @@ function main(params) {
   // （按服务测速实测可达），与通用「自动选择」排除港澳台不同。
   const foreignNodes = names.filter(n => ![CN_REGION, OTHER_REGION].includes(meta.get(n).region));
   const fastestNodes = poolMembers(foreignNodes.length ? foreignNodes : names);
-  const PREF_LIMITED = new Set("谷歌 PayPal Steam Apple Microsoft Meta X Discord Emby".split(" "));
+  const PREF_LIMITED = new Set("谷歌 PayPal Steam Apple Microsoft Meta X Discord Emby TikTok".split(" "));
   const makeFastest = (name, pref, test) => {
     const poolName = `${name}·最快池`;
     // 账号/支付类最快池只在偏好地区内选（防出口漂移触发风控），
-    // 无偏好节点回退全地区；视频类不限制
+    // TikTok 同理（香港 IP 被屏蔽，港节点延迟最低最易被选中）；
+    // 无偏好节点回退全地区；其余视频类不限制
     const prefNodes = PREF_LIMITED.has(name)
       ? poolMembers(foreignNodes.filter(n => pref.includes(meta.get(n).region))) : [];
     // Emby 回退先排除日本（服务器屏蔽），只有日本才用日本
